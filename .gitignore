@@ -1,0 +1,8 @@
+node_modules/
+.wxt/
+.output/
+coverage/
+.pnpm-store/
+**/AGENTS.md
+**/docs/
+README.local.md

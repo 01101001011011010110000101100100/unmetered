@@ -1,0 +1,24 @@
+{
+  "name": "unmetered-labs",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": "24.20.0"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm --filter @unmetered/tables typecheck",
+    "test": "vitest run",
+    "build": "pnpm --filter @unmetered/tables build"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.1",
+    "eslint": "9.39.1",
+    "globals": "16.5.0",
+    "prettier": "3.7.4",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.48.1",
+    "vitest": "3.2.4"
+  }
+}

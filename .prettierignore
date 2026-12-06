@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+**/.wxt/**
+**/.output/**
+coverage/**
+.pnpm-store/**
+AGENTS.md
+docs/**
+README.md
