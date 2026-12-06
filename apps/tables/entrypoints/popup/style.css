@@ -1,31 +1,7 @@
-:root {
-  color-scheme: light dark;
-  font-family: system-ui, sans-serif;
-  color: #171a20;
-  background: #f7f8fa;
-}
+@import "../../../../packages/design-tokens/tokens.css";
+@import "../../../../packages/ui/styles.css";
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #f4f4f5;
-    background: #101217;
-  }
-}
-
+/* A definite width lets Chromium size the extension popup before layout. */
 body {
-  box-sizing: border-box;
-  width: 360px;
-  margin: 0;
-  padding: 24px;
-  font-size: 14px;
-}
-
-h1 {
-  margin: 0 0 12px;
-  font-size: 20px;
-}
-
-p {
-  margin: 0;
-  line-height: 1.5;
+  width: 380px;
 }

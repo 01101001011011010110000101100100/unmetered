@@ -1,5 +1,6 @@
 packages:
   - apps/*
+  - packages/ui
 allowBuilds:
   esbuild: false
   spawn-sync: false

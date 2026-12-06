@@ -11,8 +11,10 @@
     "postinstall": "wxt prepare"
   },
   "dependencies": {
+    "lucide-react": "0.468.0",
     "react": "19.1.1",
-    "react-dom": "19.1.1"
+    "react-dom": "19.1.1",
+    "@unmetered/ui": "workspace:*"
   },
   "devDependencies": {
     "@types/react": "19.1.12",
