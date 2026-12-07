@@ -1,9 +1,25 @@
 import * as React from "react";
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ProductFooter, ProductHeader, State } from "@unmetered/ui";
+import { Button, ProductFooter, ProductHeader, State } from "@unmetered/ui";
 
 describe("shared UI semantics", () => {
+  it("renders button variants, disabled state and Radix composition", () => {
+    const primary = renderToStaticMarkup(
+      <Button variant="primary" disabled>
+        Capture
+      </Button>,
+    );
+    expect(primary).toContain("disabled");
+    expect(primary).toContain("bg-[var(--accent)]");
+    const link = renderToStaticMarkup(
+      <Button asChild>
+        <a href="/workspace">Workspace</a>
+      </Button>,
+    );
+    expect(link).toContain('<a href="/workspace"');
+    expect(link).not.toContain("<button");
+  });
   it("identifies loading and error announcements", () => {
     expect(
       renderToStaticMarkup(

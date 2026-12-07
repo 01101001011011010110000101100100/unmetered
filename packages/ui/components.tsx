@@ -1,24 +1,61 @@
+import { Slot } from "@radix-ui/react-slot";
+import { cva, type VariantProps } from "class-variance-authority";
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
 import {
   useEffect,
   useId,
   useRef,
   useState,
-  type ButtonHTMLAttributes,
   type ComponentProps,
   type ReactNode,
 } from "react";
 
+// Adapted from the shadcn/ui Button pattern (MIT); utilities use shared tokens.
+const buttonVariants = cva(
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md border text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-text)] disabled:pointer-events-none disabled:opacity-50",
+  {
+    variants: {
+      variant: {
+        default:
+          "border-[var(--border)] bg-[var(--surface)] text-[var(--text)] hover:bg-[var(--elevated)]",
+        primary:
+          "border-[var(--accent-text)] bg-[var(--accent)] text-[var(--on-accent)] hover:bg-lime-300",
+      },
+      size: {
+        default: "h-8 px-3",
+        icon: "size-8",
+      },
+    },
+    defaultVariants: { variant: "default", size: "default" },
+  },
+);
+function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
 export function Button({
-  className = "",
+  className,
+  variant,
+  size,
+  asChild = false,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button className={`button ${className}`} {...props} />;
+}: ComponentProps<"button"> &
+  VariantProps<typeof buttonVariants> & { asChild?: boolean }) {
+  const Component = asChild ? Slot : "button";
+  return (
+    <Component
+      className={cn(buttonVariants({ variant, size }), className)}
+      {...props}
+    />
+  );
 }
-export function Input(props: ComponentProps<"input">) {
-  return <input className="control" {...props} />;
+const controlClasses =
+  "h-8 max-w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 text-xs text-[var(--text)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-text)] disabled:opacity-50";
+export function Input({ className, ...props }: ComponentProps<"input">) {
+  return <input className={cn(controlClasses, className)} {...props} />;
 }
-export function Select(props: ComponentProps<"select">) {
-  return <select className="control" {...props} />;
+export function Select({ className, ...props }: ComponentProps<"select">) {
+  return <select className={cn(controlClasses, className)} {...props} />;
 }
 export function Card({ children }: { children: ReactNode }) {
   return <section className="card">{children}</section>;

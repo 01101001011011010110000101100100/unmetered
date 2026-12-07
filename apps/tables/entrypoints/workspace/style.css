@@ -1,0 +1,97 @@
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "../../../../packages/design-tokens/tokens.css";
+@import "../../../../packages/ui/styles.css";
+@source "../../../../packages/ui";
+@source "../../src";
+@source "../popup";
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+body:has(> #root > .workspace),
+body:has(> #root > .workspace) #root {
+  height: 100vh;
+  overflow: hidden;
+}
+.workspace {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  gap: 12px;
+}
+.workspace header,
+.workspace .toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.workspace header > div:last-child {
+  display: flex;
+  gap: 8px;
+}
+.workspace h1 {
+  font-size: 15px;
+  margin: 0;
+}
+.workspace header p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.workspace .toolbar {
+  justify-content: flex-start;
+  font-size: 12px;
+}
+.workspace .toolbar span {
+  color: var(--muted);
+}
+.workspace .grid {
+  flex: 1;
+  min-height: 160px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.workspace table {
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 100%;
+  table-layout: fixed;
+  font-size: 12px;
+}
+.workspace th,
+.workspace td {
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: 0 12px;
+  min-width: 120px;
+  max-width: 240px;
+  height: 36px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.workspace thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  z-index: 1;
+}
+.workspace tbody th {
+  color: var(--muted);
+  background: var(--surface);
+  min-width: 48px;
+}
+
+.workspace .spacer td {
+  height: 0;
+  padding: 0;
+  border: 0;
+}

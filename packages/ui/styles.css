@@ -97,35 +97,6 @@ h2 {
 label {
   font-weight: 600;
 }
-.control,
-.button {
-  font: inherit;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  min-height: 44px;
-  padding: 8px 12px;
-  max-width: 100%;
-}
-.button {
-  cursor: pointer;
-}
-.button:hover:not(:disabled) {
-  background: var(--elevated);
-}
-.button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-.button-primary {
-  background: var(--accent);
-  color: var(--on-accent);
-  border-color: var(--accent-text);
-}
-.button-primary:hover:not(:disabled) {
-  background: #bef264;
-}
 .footer nav {
   display: flex;
   flex-wrap: wrap;
@@ -161,9 +132,6 @@ dialog {
 }
 dialog::backdrop {
   background: #0009;
-}
-dialog .button {
-  margin-top: 16px;
 }
 .tooltip {
   position: relative;
