@@ -1,6 +1,7 @@
 import {
   Badge,
   Button,
+  Kbd,
   SettingRow,
   Switch,
   ThemeSelect,
@@ -72,20 +73,19 @@ export function GeneralSection({ live }: { live: Live }) {
             </>
           }
         >
-          <span className="flex flex-col items-end gap-1.5">
+          <span className="flex flex-wrap items-center justify-end gap-2">
             {incognito === null ? null : incognito ? (
-              <Badge tone="accent">Allowed: blocking works in incognito</Badge>
+              <Badge tone="accent">Allowed</Badge>
             ) : (
-              <Badge tone="warning">Not allowed: incognito isn't blocked</Badge>
+              <Badge tone="warning">Not allowed</Badge>
             )}
             <Button
               size="sm"
-              variant="ghost"
               onClick={() =>
                 openChromePage(`chrome://extensions/?id=${browser.runtime.id}`)
               }
             >
-              Open extension details
+              Open details
             </Button>
           </span>
         </SettingRow>
@@ -93,16 +93,23 @@ export function GeneralSection({ live }: { live: Live }) {
           title="Keyboard shortcut"
           description="Starts a focus session, or stops the current one (unless it's locked)."
         >
-          <span className="flex flex-col items-end gap-1.5">
-            <span className="text-[12.5px] font-medium">
-              {shortcut ? shortcut : shortcut === "" ? "Not set" : "Unknown"}
-            </span>
+          <span className="flex flex-wrap items-center justify-end gap-2">
+            {shortcut ? (
+              <span className="flex items-center gap-1" aria-label={shortcut}>
+                {shortcut.split("+").map((key) => (
+                  <Kbd key={key}>{key}</Kbd>
+                ))}
+              </span>
+            ) : (
+              <span className="text-[12.5px] text-muted">
+                {shortcut === "" ? "Not set" : "Unknown"}
+              </span>
+            )}
             <Button
               size="sm"
-              variant="ghost"
               onClick={() => openChromePage("chrome://extensions/shortcuts")}
             >
-              Change shortcut
+              Change
             </Button>
           </span>
         </SettingRow>

@@ -10,6 +10,7 @@ import {
 import {
   Ban,
   CircleAlert,
+  Globe,
   Pause,
   Play,
   Settings,
@@ -17,7 +18,8 @@ import {
   Square,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { formatCountdown } from "../core/format";
+import { formatCountdown, formatMinutes } from "../core/format";
+import { totals } from "../core/stats";
 import type { TimerAction } from "../core/messages";
 import { remaining } from "../core/timer";
 import {
@@ -66,6 +68,7 @@ function Loaded({ live }: { live: Live }) {
   const active = timer.status !== "idle";
   const progress = active && timer.durationMs ? 1 - left / timer.durationMs : 0;
   const busyLocked = lock.locked;
+  const today = totals(live.stats, now, 1, 0);
 
   const act = async (action: TimerAction) => {
     const result = await send({ type: "timer", action });
@@ -184,8 +187,12 @@ function Loaded({ live }: { live: Live }) {
         )}
       </section>
 
-      <div className="flex flex-col gap-3 border-t border-line px-4 py-3">
-        <PolicySummary policy={policy} now={now} />
+      <div className="flex flex-col gap-2.5 border-t border-line px-4 py-3">
+        <PolicySummary
+          policy={policy}
+          now={now}
+          className="rounded-lg border border-line bg-surface p-2.5"
+        />
         <LockNote lock={lock} now={now}>
           {lock.reason === "password" && (
             <button
@@ -247,16 +254,22 @@ function Loaded({ live }: { live: Live }) {
       </div>
 
       <footer className="flex items-center gap-2 border-t border-line px-4 py-2.5 text-[11.5px] text-subtle">
-        <span className="min-w-0 flex-1">
-          {settings.blockList.length} blocked · {settings.allowList.length}{" "}
-          allowed · all on this device
-        </span>
         <button
           type="button"
-          className="font-medium text-accent-fg hover:underline"
+          className="tabular min-w-0 flex-1 truncate text-left hover:text-fg"
+          title="Open stats"
+          onClick={() => openOptions("stats")}
+          data-testid="today"
+        >
+          Today: {formatMinutes(today.focusMinutes)} focused · {today.blocks}{" "}
+          {today.blocks === 1 ? "block" : "blocks"}
+        </button>
+        <button
+          type="button"
+          className="shrink-0 font-medium text-accent-fg hover:underline"
           onClick={() => openOptions("lists")}
         >
-          Edit lists
+          Edit lists ({settings.blockList.length + settings.allowList.length})
         </button>
       </footer>
     </div>
@@ -302,7 +315,8 @@ function BlockThisSite({ live }: { live: Live }) {
   if (tab === null) return <div className="h-9" />;
   if (!tab.host)
     return (
-      <p className="text-[12px] text-subtle">
+      <p className="flex h-9 items-center gap-2 rounded-md border border-dashed border-line px-3 text-[12px] text-subtle">
+        <Globe className="size-3.5 shrink-0" aria-hidden="true" />
         Open a website to block it from here.
       </p>
     );

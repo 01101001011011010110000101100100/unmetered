@@ -124,6 +124,15 @@ export function TimerRing({
 }
 
 /** One-line summary of what is blocked right now. */
+/** Short label for a blocking source, for chips next to the timer (no round numbers). */
+function sourceChip(
+  source: ReturnType<typeof governingSources>[number],
+): string {
+  if (source.kind === "always") return "Always on";
+  if (source.kind === "schedule") return source.name;
+  return "Focus round";
+}
+
 export function PolicySummary({
   policy,
   now,
@@ -135,22 +144,13 @@ export function PolicySummary({
 }) {
   const governing = governingSources(policy);
   const until = modeUntil(policy);
-  const Icon =
-    policy.mode === "off"
-      ? ShieldOff
-      : policy.mode === "allow"
-        ? ShieldCheck
-        : ShieldCheck;
-  const title =
-    policy.mode === "off"
-      ? "Nothing is blocked right now"
-      : policy.mode === "allow"
-        ? "Only your allow list is open"
-        : "Your block list is on";
-  const detail =
-    policy.mode === "off"
-      ? "Start a focus session, add a schedule or turn on “Always block”."
-      : `${governing.map(describeSource).join(" · ")}${until ? ` · until ${formatTime(until, now)}` : ""}`;
+  const off = policy.mode === "off";
+  const Icon = off ? ShieldOff : ShieldCheck;
+  const title = off
+    ? "Nothing is blocked right now"
+    : policy.mode === "allow"
+      ? "Only your allow list is open"
+      : "Your block list is on";
   return (
     <div
       className={cn("flex items-start gap-2.5", className)}
@@ -159,17 +159,39 @@ export function PolicySummary({
     >
       <span
         className={cn(
-          "mt-0.5 grid size-7 shrink-0 place-items-center rounded-md",
-          policy.mode === "off"
-            ? "bg-elevated text-muted"
-            : "bg-accent-soft text-accent-fg",
+          "grid size-8 shrink-0 place-items-center rounded-lg",
+          off ? "bg-elevated text-muted" : "bg-accent-soft text-accent-fg",
         )}
       >
         <Icon className="size-4" aria-hidden="true" />
       </span>
-      <div className="min-w-0">
-        <p className="text-[13px] font-medium text-fg">{title}</p>
-        <p className="text-[12px] text-muted">{detail}</p>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="text-[13px] font-medium text-fg">{title}</p>
+          {until !== null && (
+            <span className="tabular shrink-0 text-[11.5px] text-muted">
+              until {formatTime(until, now)}
+            </span>
+          )}
+        </div>
+        {off ? (
+          <p className="text-[12px] text-muted">
+            Start a focus session, add a schedule or turn on “Always block”.
+          </p>
+        ) : (
+          <ul className="mt-1 flex flex-wrap gap-1" aria-label="Why">
+            {governing.map((source, i) => (
+              <li
+                key={i}
+                title={describeSource(source)}
+                className="inline-flex max-w-full items-center gap-1 rounded-md border border-line bg-surface px-1.5 py-0.5 text-[11px] text-muted"
+              >
+                <SourceIcon kind={source.kind} />
+                <span className="truncate">{sourceChip(source)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </div>
   );

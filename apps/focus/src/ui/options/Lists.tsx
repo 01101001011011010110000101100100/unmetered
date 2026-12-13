@@ -145,7 +145,7 @@ function AddForm({ list, disabled }: { list: ListName; disabled: boolean }) {
           }
           placeholder={
             list === "block"
-              ? "youtube.com, reddit.com/r/all or a keyword"
+              ? "example.com, example.com/shorts or a keyword"
               : "docs.example.com"
           }
           value={text}
@@ -156,14 +156,14 @@ function AddForm({ list, disabled }: { list: ListName; disabled: boolean }) {
             setText(e.target.value);
             setError(null);
           }}
-          className="h-9 min-w-[220px] flex-1"
+          className="h-9 min-w-0 basis-full sm:basis-0 sm:flex-1"
         />
         <Select
           aria-label="Match"
           value={kind}
           disabled={disabled}
           onChange={(e) => setKind(e.target.value as typeof kind)}
-          className="h-9 w-auto"
+          className="h-9 w-auto flex-1 sm:flex-none"
         >
           <option value="auto">Detect</option>
           <option value="domain">Domain</option>
@@ -173,7 +173,7 @@ function AddForm({ list, disabled }: { list: ListName; disabled: boolean }) {
         <Button
           type="submit"
           variant="primary"
-          className="h-9"
+          className="h-9 px-4"
           disabled={disabled || !text.trim()}
         >
           Add
