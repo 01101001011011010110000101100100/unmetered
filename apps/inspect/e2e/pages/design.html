@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Acme Design Fixture</title>
+    <meta property="og:image" content="/og.png" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='8' fill='%232563eb'/%3E%3C/svg%3E" />
+    <style>
+      :root { --brand: #2563eb; }
+      body { margin: 0; font-family: Georgia, serif; color: #1f2937; background: #ffffff; }
+      header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 32px; background: #0f172a; color: #f8fafc; }
+      h1 { font-size: 40px; font-weight: 700; line-height: 48px; margin: 32px; letter-spacing: -0.5px; }
+      p.lead { font-size: 18px; line-height: 28px; margin: 0 32px 16px; color: #4b5563; }
+      .muted { color: #c4c4c4; margin: 0 32px; font-size: 14px; }
+      .btn { display: inline-flex; padding: 8px 16px; border-radius: 8px; border: 1px solid #1d4ed8; background: var(--brand); color: #fff;
+             font: 600 14px/20px Arial, sans-serif; box-shadow: 0 1px 2px rgba(0,0,0,.2); cursor: pointer; }
+      .btn:hover { background: #1d4ed8; }
+      .btn:focus-visible { outline: 3px solid #93c5fd; }
+      .card { margin: 24px 32px; padding: 24px; border-radius: 12px; background: linear-gradient(135deg, #f0f9ff 0%, #e0e7ff 100%); box-shadow: 0 8px 24px rgba(15,23,42,.12); width: 320px; }
+      .icon { width: 24px; height: 24px; fill: #16a34a; }
+      .hero { width: 120px; height: 80px; margin: 0 32px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Crect width='12' height='8' fill='%23f59e0b'/%3E%3C/svg%3E"); background-size: cover; }
+      a { color: #2563eb; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <strong id="logo">Acme</strong>
+      <nav><a href="#docs" id="docs-link">Docs</a></nav>
+    </header>
+    <h1 id="title">Design inspection fixture</h1>
+    <p class="lead">A paragraph with enough body text to form a typography style group.</p>
+    <p class="muted" id="low-contrast">This light gray text fails contrast on white.</p>
+    <div class="card" id="card">
+      <p style="margin:0 0 12px">Card content on a gradient background.</p>
+      <button class="btn" id="cta" type="button" onclick="document.body.dataset.clicked='yes'">Get started</button>
+    </div>
+    <svg class="icon" id="check" viewBox="0 0 24 24" aria-label="Check icon"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z" /></svg>
+    <img id="photo" alt="Blue square" width="40" height="40"
+      src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Crect width='40' height='40' fill='%233b82f6'/%3E%3C/svg%3E" />
+    <div class="hero" id="hero"></div>
+  </body>
+</html>
