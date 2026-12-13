@@ -427,14 +427,14 @@ function Editor({
     renameColumnKey !== null ? columnByKey.get(renameColumnKey) : undefined;
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">
       {/* Title bar */}
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
         <TableProperties
           className="size-4 shrink-0 text-muted"
           aria-hidden="true"
         />
-        <div className="min-w-0 max-w-[460px]">
+        <div className="min-w-0 max-w-[460px] shrink">
           {renamingTitle ? (
             <RenameField
               initial={meta.name}
@@ -453,7 +453,7 @@ function Editor({
           )}
         </div>
         <CaptureInfo meta={meta} />
-        {ed.edited && <Badge>Edited</Badge>}
+        {ed.edited && <Badge className="shrink-0">Edited</Badge>}
         <div className="flex-1" />
         <Tip
           label={ed.undoLabel ? `Undo ${ed.undoLabel}` : "Undo"}
@@ -487,10 +487,12 @@ function Editor({
           <Button
             size="sm"
             variant="ghost"
+            aria-label="Reset"
             disabled={!ed.edited}
             onClick={() => setConfirmReset(true)}
           >
-            <RotateCcw aria-hidden="true" /> Reset
+            <RotateCcw aria-hidden="true" />
+            <span className="@max-[560px]:sr-only">Reset</span>
           </Button>
         </Tip>
         <ExportMenu source={source} />
@@ -498,7 +500,7 @@ function Editor({
 
       {/* Toolbar */}
       <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-b border-line bg-panel px-3 py-2">
-        <div className="relative w-[240px]">
+        <div className="relative w-[240px] @max-[480px]:w-full @[960px]:w-[320px]">
           <Search
             className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-subtle"
             aria-hidden="true"

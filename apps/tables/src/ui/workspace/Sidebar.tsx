@@ -9,6 +9,7 @@ import {
   Input,
   Logo,
   Progress,
+  ResizeHandle,
   Spinner,
   Tip,
   cn,
@@ -30,6 +31,7 @@ import {
   hostOf,
   plural,
 } from "../lib/format";
+import { PANES, usePaneWidth, useViewportWidth } from "../lib/layout";
 
 export function RenameField({
   initial,
@@ -144,11 +146,36 @@ export function Sidebar({
     }
   };
 
+  const [savedWidth, setSavedWidth] = usePaneWidth("sidebar");
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  // Keep at least ~55% of the window for the table.
+  const maxWidth = Math.max(
+    PANES.sidebar.min,
+    Math.round(useViewportWidth() * 0.45),
+  );
+  const width = Math.min(dragWidth ?? savedWidth, maxWidth);
+
   return (
     <aside
-      className="flex h-full w-[264px] shrink-0 flex-col border-r border-line bg-panel max-lg:w-[220px]"
+      className={cn(
+        "relative flex h-full shrink-0 flex-col border-r border-line bg-panel",
+        dragWidth !== null && "select-none",
+      )}
+      style={{ width }}
       aria-label="Saved tables"
     >
+      <ResizeHandle
+        edge="right"
+        label="Resize sidebar"
+        width={width}
+        bounds={PANES.sidebar}
+        maxWidth={maxWidth}
+        onPreview={setDragWidth}
+        onCommit={(next) => {
+          setDragWidth(null);
+          setSavedWidth(next);
+        }}
+      />
       <div className="flex h-12 items-center gap-2 border-b border-line px-3">
         <Logo size={22} />
         <span className="flex-1 truncate text-[13.5px] font-semibold">

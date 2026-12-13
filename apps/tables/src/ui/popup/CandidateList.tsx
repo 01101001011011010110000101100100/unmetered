@@ -1,9 +1,10 @@
-import { Badge, Button, cn, Tip } from "@unmetered/ui";
+import { Badge, Button, cn, ResizeHandle, Tip } from "@unmetered/ui";
 import { Crosshair, Layers, RefreshCw } from "lucide-react";
-import { useRef, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import type { CandidateMeta } from "../../core/types";
 import type { CollectionStatus, ControlAction } from "../../messaging/protocol";
 import { plural } from "../lib/format";
+import { PANES, usePaneWidth } from "../lib/layout";
 
 function KindBadge({ table }: { table: CandidateMeta }) {
   if (table.virtualized)
@@ -67,11 +68,29 @@ export function CandidateList({
   };
   const collecting =
     collection.state === "running" || collection.state === "paused";
+  const [savedWidth, setSavedWidth] = usePaneWidth("candidates");
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const width = dragWidth ?? savedWidth;
   return (
     <aside
-      className="flex min-h-0 w-[248px] shrink-0 flex-col border-r border-line bg-panel"
+      className={cn(
+        "relative flex min-h-0 shrink-0 flex-col border-r border-line bg-panel",
+        dragWidth !== null && "select-none",
+      )}
+      style={{ width }}
       aria-label="Tables on this page"
     >
+      <ResizeHandle
+        edge="right"
+        label="Resize table list"
+        width={width}
+        bounds={PANES.candidates}
+        onPreview={setDragWidth}
+        onCommit={(next) => {
+          setDragWidth(null);
+          setSavedWidth(next);
+        }}
+      />
       <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line pl-3 pr-1.5">
         <h2 className="text-[12px] font-semibold">On this page</h2>
         <span className="text-[12px] tabular text-subtle">

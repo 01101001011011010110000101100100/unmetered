@@ -2,6 +2,7 @@ import {
   Button,
   ConfirmDialog,
   Progress,
+  Segmented,
   Select,
   SettingRow,
   Switch,
@@ -15,6 +16,7 @@ import { clearCaptures } from "../storage/captures";
 import { formatBytes } from "../storage/db";
 import { errorMessage, plural } from "./lib/format";
 import { useExportSettings, useTheme } from "./lib/hooks";
+import { SIDEBAR_PRESETS, usePaneWidth } from "./lib/layout";
 import { useCaptures } from "./lib/useCaptures";
 
 function Section({
@@ -42,6 +44,7 @@ export function SettingsPanel() {
   const [settings, setSettings] = useExportSettings();
   const { captures, usage } = useCaptures();
   const [confirm, setConfirm] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = usePaneWidth("sidebar");
   const toast = useToast();
   const update = (patch: Partial<typeof settings>) =>
     setSettings({ ...settings, ...patch });
@@ -63,6 +66,26 @@ export function SettingsPanel() {
                   title: "Theme could not be saved on this device.",
                 });
             }}
+          />
+        </SettingRow>
+        <SettingRow
+          title="Workspace sidebar"
+          description="Or drag the sidebar's edge. Double-click it to reset."
+        >
+          <Segmented<string>
+            label="Workspace sidebar width"
+            value={
+              SIDEBAR_PRESETS.find((p) => p.width === sidebarWidth)?.id ??
+              "custom"
+            }
+            onValueChange={(id) => {
+              const preset = SIDEBAR_PRESETS.find((p) => p.id === id);
+              if (preset) setSidebarWidth(preset.width);
+            }}
+            options={SIDEBAR_PRESETS.map((p) => ({
+              value: p.id,
+              label: p.label,
+            }))}
           />
         </SettingRow>
       </Section>

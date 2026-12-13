@@ -1,4 +1,4 @@
-import { Button, cn, Kbd, Progress } from "@unmetered/ui";
+import { Button, cn, Kbd, Progress, ResizeHandle } from "@unmetered/ui";
 import {
   CircleAlert,
   CircleCheck,
@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { clampWidth, PANEL_WIDTH } from "../core/settings";
+import { PANEL_WIDTH } from "../core/settings";
 import type { Controller } from "../page/controller";
 import type { Tab } from "../page/store";
 import { ControllerContext, useController, useInspector } from "./context";
@@ -121,8 +121,10 @@ function Panel({ side }: { side: "left" | "right" }) {
       style={{ width }}
     >
       <ResizeHandle
-        side={side}
+        edge={side === "right" ? "left" : "right"}
         width={width}
+        bounds={PANEL_WIDTH}
+        maxWidth={innerWidth - 16}
         onPreview={setDragWidth}
         onCommit={(next) => {
           setDragWidth(null);
@@ -224,90 +226,6 @@ function Panel({ side }: { side: "left" | "right" }) {
       </footer>
       <ToastView />
     </aside>
-  );
-}
-
-/**
- * Drag (or focus and use arrow keys) on the panel's inner edge to resize.
- * Double-click resets. The width is saved on release, not on every move.
- */
-function ResizeHandle({
-  side,
-  width,
-  onPreview,
-  onCommit,
-}: {
-  side: "left" | "right";
-  width: number;
-  onPreview: (width: number) => void;
-  onCommit: (width: number) => void;
-}) {
-  const start = useRef<{ x: number; width: number } | null>(null);
-  const latest = useRef(width);
-  // Dragging toward the page widens the panel.
-  const direction = side === "right" ? -1 : 1;
-  const max = () =>
-    Math.min(PANEL_WIDTH.max, Math.max(PANEL_WIDTH.min, innerWidth - 16));
-  const fit = (value: number) => Math.min(max(), clampWidth(value));
-
-  return (
-    <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Resize panel"
-      aria-valuemin={PANEL_WIDTH.min}
-      aria-valuemax={max()}
-      aria-valuenow={Math.round(width)}
-      tabIndex={0}
-      title="Drag to resize · double-click to reset"
-      onPointerDown={(event) => {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        start.current = { x: event.clientX, width };
-        latest.current = width;
-      }}
-      onPointerMove={(event) => {
-        if (!start.current) return;
-        latest.current = fit(
-          start.current.width + (event.clientX - start.current.x) * direction,
-        );
-        onPreview(latest.current);
-      }}
-      onPointerUp={() => {
-        if (!start.current) return;
-        start.current = null;
-        onCommit(latest.current);
-      }}
-      onPointerCancel={() => {
-        if (!start.current) return;
-        start.current = null;
-        onCommit(latest.current);
-      }}
-      onDoubleClick={() => onCommit(PANEL_WIDTH.default)}
-      onKeyDown={(event) => {
-        const step = event.shiftKey ? 80 : 20;
-        let next: number | null = null;
-        if (event.key === "ArrowLeft") next = width + step * direction * -1;
-        else if (event.key === "ArrowRight") next = width + step * direction;
-        else if (event.key === "Home") next = PANEL_WIDTH.min;
-        else if (event.key === "End") next = max();
-        else if (event.key === "Enter") next = PANEL_WIDTH.default;
-        if (next === null) return;
-        event.preventDefault();
-        event.stopPropagation();
-        onCommit(fit(next));
-      }}
-      className={cn(
-        "group absolute top-0 bottom-0 z-20 flex w-2 cursor-ew-resize touch-none items-center justify-center outline-none",
-        side === "right" ? "left-0" : "right-0",
-      )}
-    >
-      <span
-        aria-hidden="true"
-        className="h-10 w-1 rounded-full bg-line-strong opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:bg-[var(--ring)] group-focus-visible:opacity-100 group-active:bg-[var(--accent)] group-active:opacity-100"
-      />
-    </div>
   );
 }
 

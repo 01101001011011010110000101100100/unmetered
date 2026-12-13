@@ -7,6 +7,7 @@ export * from "./primitives";
 export * from "./overlays";
 export * from "./controls";
 export * from "./toast";
+export * from "./resize";
 
 export function ProductHeader({
   name,

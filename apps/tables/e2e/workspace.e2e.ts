@@ -334,3 +334,43 @@ test("theme setting applies in the workspace and is keyboard reachable", async (
     await ext.close();
   }
 });
+
+test("sidebar resizes by drag and keyboard, and the width persists", async () => {
+  const ext = await launchExtension();
+  try {
+    await saveFromPopup(ext);
+    const ws = await ext.workspace();
+    await ws.setViewportSize({ width: 1280, height: 800 });
+    const sidebar = ws.getByRole("complementary", { name: "Saved tables" });
+    const handle = ws.getByRole("separator", { name: "Resize sidebar" });
+    await expect(sidebar).toBeVisible();
+    const before = (await sidebar.boundingBox())!.width;
+    expect(Math.round(before)).toBe(264);
+
+    const box = (await handle.boundingBox())!;
+    await ws.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await ws.mouse.down();
+    await ws.mouse.move(box.x + 100, box.y + box.height / 2, { steps: 5 });
+    await ws.mouse.up();
+    await expect
+      .poll(async () => Math.round((await sidebar.boundingBox())!.width))
+      .toBeGreaterThan(340);
+
+    await handle.focus();
+    await ws.keyboard.press("Home");
+    await expect
+      .poll(async () => Math.round((await sidebar.boundingBox())!.width))
+      .toBe(200);
+    await ws.keyboard.press("ArrowRight");
+    await expect(handle).toHaveAttribute("aria-valuenow", "220");
+
+    await ws.reload();
+    await expect
+      .poll(async () => Math.round((await sidebar.boundingBox())!.width))
+      .toBe(220);
+    await handle.dblclick();
+    await expect(handle).toHaveAttribute("aria-valuenow", "264");
+  } finally {
+    await ext.close();
+  }
+});
