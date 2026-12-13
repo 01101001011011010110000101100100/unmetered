@@ -2,38 +2,126 @@
 
 **Good software. No strings attached.**
 
-Unmetered Labs builds open-source browser utilities that run locally. The goal is to make useful tools available without subscriptions, accounts, tracking, or paid feature gates.
+Unmetered Labs builds free, open-source browser extensions that do the things
+usually locked behind a "Pro" plan, entirely on your device. No accounts, no
+uploads, no daily limits, no tracking. Donations may come later; features will
+never depend on them.
 
-The first project, **Unmetered Tables**, is a Chrome extension that finds tables on the page you are viewing, lets you clean them up, and exports them as CSV, TSV, Excel, JSON or Markdown, all on your device. Version 1.0.0 is feature complete and awaiting manual Chrome verification and owner sign-off; it has not been published. See [apps/tables/README.md](apps/tables/README.md).
+Landing page: [`site/`](site/index.html), published with GitHub Pages.
 
-**Unmetered Inspect** is a Chrome extension that shows the CSS, colors, typography, assets and contrast of any page, with every feature free: copy CSS/Tailwind/React code, export palettes (CSS, SCSS, Tailwind, JSON, ASE, GPL), download assets or a ZIP, and check WCAG contrast. Version 1.0.0 is awaiting manual Chrome verification and owner sign-off; it has not been published. See [apps/inspect/README.md](apps/inspect/README.md).
+## The extensions
 
-**Unmetered PDF** is a complete PDF toolkit that runs on your device: merge, organize, split, compress, convert to and from images, edit and sign, fill forms, watermark, page numbers and metadata, with no uploads, no account and no limits. It needs no Chrome permissions. Version 1.0.0 is built and tested and awaits manual Chrome verification and owner sign-off. See [apps/pdf/README.md](apps/pdf/README.md).
+| | Extension | What it does | Chrome permissions |
+| --- | --- | --- | --- |
+| <img src="site/assets/tables.svg" width="32" alt="" /> | [**Unmetered Tables**](apps/tables/README.md) | Finds tables on the page you're viewing, lets you clean them up (sort, filter, dedupe, find and replace, undo), captures tables that span several pages, and exports CSV, TSV, Excel, JSON or Markdown. | `activeTab`, `scripting`, `storage` |
+| <img src="site/assets/inspect.svg" width="32" alt="" /> | [**Unmetered Inspect**](apps/inspect/README.md) | Inspects any page's design: box model, matched CSS, copy as CSS/Tailwind/React, full color palette and typography with exports, asset downloads and ZIP, and a WCAG contrast audit. Opens with <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>. | `activeTab`, `scripting`, `storage`, `downloads` |
+| <img src="site/assets/pdf.svg" width="32" alt="" /> | [**Unmetered PDF**](apps/pdf/README.md) | A full PDF toolkit in a browser tab: merge, organize, split, compress, images ↔ PDF, edit and sign, fill forms, watermark, page numbers, metadata, and a viewer with search. | none |
+
+All three are at version **1.0.0**. They are feature-complete and tested
+automatically, and are awaiting manual testing in Chrome before they go to the
+Chrome Web Store. None is published yet.
+
+## Privacy
+
+- Your data is processed in the browser. There is no backend, no account and no
+  analytics, ads or affiliate code.
+- Tables and Inspect read a page **only after you click** their toolbar button
+  (`activeTab`). Neither has blanket access to all websites.
+- PDF has no permissions at all, and its page blocks every network request.
+- All code is bundled with the extension: no CDN scripts, `eval` or code
+  downloaded later.
+
+Each extension's privacy policy: [Tables](apps/tables/release/PRIVACY.md) ·
+[Inspect](apps/inspect/release/PRIVACY.md) · [PDF](apps/pdf/release/PRIVACY.md).
+
+## Try them from source
+
+You need [Node.js 24.20.0](https://nodejs.org/) and
+[pnpm 11.25.0](https://pnpm.io/installation) (`corepack enable` sets up the
+right pnpm from `package.json`).
+
+```sh
+git clone <this repository> unmetered
+cd unmetered
+pnpm install --frozen-lockfile
+pnpm build
+```
+
+Then load an extension in Chrome:
+
+1. Open `chrome://extensions` and turn on **Developer mode** (top right).
+2. Click **Load unpacked** and choose one of:
+   - `apps/tables/.output/chrome-mv3`
+   - `apps/inspect/.output/chrome-mv3`
+   - `apps/pdf/.output/chrome-mv3`
+3. Pin it from the puzzle-piece menu and click its toolbar button.
+
+Chrome 121 or newer is required.
 
 ## Development
 
-Use Node.js 24.20.0 and pnpm 11.25.0. From the repository root:
-
 ```sh
-pnpm install --frozen-lockfile
-pnpm lint
-pnpm format:check
-pnpm typecheck
-pnpm test
-pnpm build
-pnpm --filter @unmetered/tables dev
-pnpm --filter @unmetered/tables zip
-pnpm --filter @unmetered/tables e2e   # needs: pnpm exec playwright install chromium
-pnpm --filter @unmetered/inspect dev
-pnpm --filter @unmetered/inspect zip
-pnpm --filter @unmetered/inspect e2e
-pnpm --filter @unmetered/pdf dev
-pnpm --filter @unmetered/pdf zip
-pnpm --filter @unmetered/pdf e2e
+pnpm lint              # ESLint
+pnpm format:check      # Prettier
+pnpm typecheck         # TypeScript (every app)
+pnpm test              # Vitest unit tests (every app)
+pnpm build             # Production builds → apps/<app>/.output/chrome-mv3
+
+pnpm --filter @unmetered/<app> dev    # Dev build with reload (tables | inspect | pdf)
+pnpm --filter @unmetered/<app> zip    # Store ZIP → apps/<app>/.output/*.zip
+pnpm --filter @unmetered/<app> e2e    # Playwright tests against the build
 ```
 
-Each Chrome build is generated under `apps/<app>/.output/chrome-mv3`. Load that directory as an unpacked extension in Chrome's developer mode.
+The end-to-end tests need a build and Playwright's Chromium, installed once with
+`pnpm exec playwright install chromium`. On Windows with `core.autocrlf=true`,
+`pnpm format:check` reports line-ending differences only; `pnpm exec prettier
+--check --end-of-line auto .` checks formatting regardless of line endings.
 
-## Privacy and project status
+### Stack
 
-The extensions have no backend, analytics, tracking or remote code. Unmetered Tables reads a page only after you click its toolbar button and stores tables only when you choose to save them; see [apps/tables/release/PRIVACY.md](apps/tables/release/PRIVACY.md). Unmetered Inspect also runs only after a click and stores only its preferences; see [apps/inspect/release/PRIVACY.md](apps/inspect/release/PRIVACY.md). Unmetered PDF only opens files you choose and cannot make network requests; see [apps/pdf/release/PRIVACY.md](apps/pdf/release/PRIVACY.md). The license and copyright holder are still to be decided by the owner.
+pnpm workspace · [WXT](https://wxt.dev) (Manifest V3) · React 19 ·
+TypeScript (strict) · Tailwind CSS 4 · Radix primitives · Vitest · Playwright.
+Dependency versions are pinned and locked; third-party licenses are listed in
+each app's `release/THIRD_PARTY_LICENSES.md`.
+
+### Layout
+
+```
+apps/
+  tables/     Unmetered Tables extension
+  inspect/    Unmetered Inspect extension
+  pdf/        Unmetered PDF extension
+    entrypoints/   Extension entry points (background, popup, pages)
+    src/core/      Pure, unit-tested logic
+    tests/         Vitest tests (fixtures are generated, never real user data)
+    e2e/           Playwright tests that load the production build
+    release/       Privacy policy and third-party licenses
+packages/
+  ui/              Shared React components and theme helpers
+  design-tokens/   Shared colors, spacing and type tokens
+site/              Landing page (static, deployed to GitHub Pages)
+.github/workflows/ CI (checks, builds, E2E) and Pages deploy
+```
+
+### Engineering rules
+
+- One clear purpose per extension, with the narrowest permissions it can work
+  with, each justified.
+- Process user content on the device. No remote code, no hidden network
+  requests, no analytics.
+- Treat page content and files as untrusted. Pure logic lives in `src/core/`
+  with tests for empty, malformed, huge and hostile input.
+- Explain real limits in the UI instead of failing silently.
+
+## Landing page
+
+`site/index.html` is a single static page with no build step and no
+third-party requests. Preview it with `python -m http.server -d site`.
+`.github/workflows/pages.yml` publishes `site/` on every push to `master` that
+changes it. Enable it once under **Settings → Pages → Source: GitHub
+Actions**.
+
+## License
+
+The license and copyright holder have not been chosen yet. Until a `LICENSE`
+file is added, the code is not licensed for reuse.

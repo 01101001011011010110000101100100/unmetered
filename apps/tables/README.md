@@ -47,8 +47,7 @@ are left alone. XLSX never writes formulas.
 
 `activeTab`, `scripting` and `storage` only; no host permissions and no
 network requests. Tables are stored (IndexedDB, this device) only when you
-press Save. See [release/PRIVACY.md](release/PRIVACY.md) and
-[release/PERMISSIONS.md](release/PERMISSIONS.md).
+press Save. See [release/PRIVACY.md](release/PRIVACY.md).
 
 ## Limits
 
@@ -61,8 +60,7 @@ press Save. See [release/PRIVACY.md](release/PRIVACY.md) and
   captions are still used as table names.
 - Merged cells: the value is repeated in every grid cell it covers.
 - Safety guard: 5,000,000 cells per table (extraction stops with an error, no
-  truncation). Browser memory and storage quota are the practical limits; see
-  [release/BENCHMARKS.md](release/BENCHMARKS.md).
+  truncation). Browser memory and storage quota are the practical limits.
 - Multi-page capture: up to 1,000 pages per run, at least 0.25 s between pages;
   it stops when the control disappears or is disabled, when a page brings no
   new rows, or when a page does not change within the wait time.

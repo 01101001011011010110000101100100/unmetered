@@ -42,18 +42,16 @@ Unit tests run from the root with `pnpm test`.
 | `src/ui/` | React UI; one file per tool in `src/ui/tools/` |
 | `tests/` | Vitest unit tests with generated fixtures |
 | `e2e/` | Playwright tests against the unpacked build, plus screenshots |
-| `release/` | Privacy, permissions, store listing, licenses, release checklist |
+| `release/` | Privacy policy and third-party licenses |
 
 ## Privacy and permissions
 
 No Chrome permissions. The app page's CSP blocks all network requests. See
 [release/PRIVACY.md](release/PRIVACY.md) and
-[release/PERMISSIONS.md](release/PERMISSIONS.md). The specification is in
-`docs/products/pdf.md`.
+[release/THIRD_PARTY_LICENSES.md](release/THIRD_PARTY_LICENSES.md).
 
 ## Known limits
 
 No password protection or removal (pdf-lib cannot encrypt), no OCR, no XFA
 forms, added text limited to the standard PDF fonts (other scripts become
-images in Edit), white boxes are not redaction. See the specification for the
-full list.
+images in Edit), white boxes are not redaction.

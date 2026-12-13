@@ -57,4 +57,5 @@ Unit tests live in `tests/` and run from the repository root with `pnpm test`.
 - Page scans are bounded (25,000 elements, 400 assets, 300 SVGs) to stay fast;
   the Overview notes when the element limit was reached.
 
-See `release/` for privacy, permissions and the release checklist.
+See [release/PRIVACY.md](release/PRIVACY.md) and
+[release/THIRD_PARTY_LICENSES.md](release/THIRD_PARTY_LICENSES.md).

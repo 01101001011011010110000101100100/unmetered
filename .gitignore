@@ -11,3 +11,10 @@ apps/inspect/e2e/.results/
 apps/pdf/e2e/.results/
 test-results/
 playwright-report/
+
+# Internal release and development notes (kept locally, not published)
+apps/*/release/RELEASE_CHECKLIST.md
+apps/*/release/STORE_LISTING.md
+apps/*/release/PERMISSIONS.md
+apps/*/release/BENCHMARKS.md
+site/README.md

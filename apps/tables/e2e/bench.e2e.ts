@@ -205,7 +205,7 @@ test("cancelling a 100k-row extraction is immediate and the page stays responsiv
     expect(longest).toBeLessThan(250);
     // ...and once extraction is running the page answers promptly. The first
     // probe can wait for one rendering frame of the (1M-cell) page itself and
-    // is reported separately in bench.json and BENCHMARKS.md.
+    // is reported separately in bench.json.
     expect(Math.max(...probes.slice(1))).toBeLessThan(1000);
     await popup.close();
   } finally {
