@@ -24,6 +24,7 @@ jobs:
       - run: pnpm --filter @unmetered/tables zip
       - run: pnpm --filter @unmetered/pdf zip
       - run: pnpm --filter @unmetered/inspect zip
+      - run: pnpm --filter @unmetered/focus zip
 
   e2e:
     runs-on: ubuntu-latest
@@ -45,6 +46,7 @@ jobs:
       - run: pnpm --filter @unmetered/tables e2e -- --grep-invert "benchmark|100k-row"
       - run: pnpm --filter @unmetered/pdf e2e
       - run: pnpm --filter @unmetered/inspect e2e
+      - run: pnpm --filter @unmetered/focus e2e
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -53,4 +55,5 @@ jobs:
             apps/tables/e2e/.results
             apps/pdf/e2e/.results
             apps/inspect/e2e/.results
+            apps/focus/e2e/.results
           retention-days: 7
