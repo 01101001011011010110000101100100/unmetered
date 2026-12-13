@@ -206,6 +206,12 @@ function ScheduleCard({
           ]}
         />
       </div>
+      <DayTimeline
+        start={schedule.start}
+        end={schedule.end}
+        on={schedule.enabled && schedule.days.length > 0}
+        allow={schedule.list === "allow"}
+      />
       <p className="text-[12px] text-subtle">
         {describeDays(schedule.days)} · {formatClock(schedule.start)}–
         {formatClock(schedule.end)}
@@ -256,5 +262,65 @@ function TimeInput({
       }}
       onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
     />
+  );
+}
+
+/** A 24-hour bar showing when the schedule is active each selected day. */
+function DayTimeline({
+  start,
+  end,
+  on,
+  allow,
+}: {
+  start: number;
+  end: number;
+  on: boolean;
+  allow: boolean;
+}) {
+  const day = 24 * 60;
+  const spans: [number, number][] =
+    start === end
+      ? [[0, day]]
+      : start < end
+        ? [[start, end]]
+        : [
+            [start, day],
+            [0, end],
+          ];
+  const color = !on
+    ? "var(--border-strong)"
+    : allow
+      ? "var(--break)"
+      : "var(--accent)";
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-1">
+      <div className="relative h-2.5 overflow-hidden rounded-full bg-elevated">
+        {[6, 12, 18].map((h) => (
+          <span
+            key={h}
+            className="absolute top-0 h-full w-px bg-[var(--border)]"
+            style={{ left: `${(h / 24) * 100}%` }}
+          />
+        ))}
+        {spans.map(([a, b]) => (
+          <span
+            key={a}
+            className="absolute top-0 h-full rounded-full"
+            style={{
+              left: `${(a / day) * 100}%`,
+              width: `${((b - a) / day) * 100}%`,
+              background: color,
+            }}
+          />
+        ))}
+      </div>
+      <div className="tabular flex justify-between text-[10px] text-subtle">
+        <span>00</span>
+        <span>06</span>
+        <span>12</span>
+        <span>18</span>
+        <span>24</span>
+      </div>
+    </div>
   );
 }

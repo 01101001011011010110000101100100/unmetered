@@ -34,7 +34,10 @@ export function GeneralSection({ live }: { live: Live }) {
   const openChromePage = (url: string) => void browser.tabs.create({ url });
 
   return (
-    <Section title="Settings">
+    <Section
+      title="Settings"
+      description="Appearance, where blocking applies, and what this extension can and can't do."
+    >
       <Panel title="Appearance">
         <SettingRow title="Theme">
           <ThemeSelect

@@ -19,6 +19,7 @@ import {
   useToast,
 } from "@unmetered/ui";
 import {
+  Hash,
   ChevronDown,
   Download,
   ListPlus,
@@ -39,6 +40,7 @@ import {
 } from "../../core/patterns";
 import { MAX_LIST_ENTRIES, type ListName } from "../../core/settings";
 import { exportJson, exportText, MAX_IMPORT_BYTES } from "../../core/transfer";
+import { SiteAvatar } from "../parts";
 import { send, type Live } from "../state";
 import { Section, useSend } from "./fields";
 
@@ -258,8 +260,9 @@ function ListView({
           }
         >
           {list === "block"
-            ? "Add a site above, start from a preset, or use “Block this site” in the toolbar popup."
+            ? "Add a site above, use “Block” in the toolbar popup, or start from a category:"
             : "In allow-list mode an empty list blocks every site. Add the sites you need for work."}
+          {list === "block" && canAddPresets && <PresetButtons />}
         </EmptyState>
       ) : filtered.length === 0 ? (
         <EmptyState icon={<Search />} title="No matches">
@@ -274,14 +277,33 @@ function ListView({
           {filtered.slice(0, SHOWN).map((entry) => (
             <li
               key={entry.id}
-              className="group flex items-center gap-3 px-3 py-2"
+              className="group flex items-center gap-3 px-3 py-2 hover:bg-hover"
             >
-              <span
-                className="min-w-0 flex-1 truncate font-mono text-[12.5px]"
-                title={describeEntry(entry)}
-              >
-                {entry.value}
-              </span>
+              {entry.kind === "keyword" ? (
+                <span
+                  aria-hidden="true"
+                  className="grid size-7 shrink-0 place-items-center rounded-lg bg-elevated text-muted"
+                >
+                  <Hash className="size-3.5" />
+                </span>
+              ) : (
+                <SiteAvatar host={entry.value.split("/")[0]!} />
+              )}
+              <div className="min-w-0 flex-1 leading-tight">
+                <span
+                  className="block truncate text-[13px] font-medium"
+                  title={describeEntry(entry)}
+                >
+                  {entry.value}
+                </span>
+                <span className="block truncate text-[11.5px] text-muted">
+                  {entry.kind === "domain"
+                    ? "Whole site, with its subdomains"
+                    : entry.kind === "path"
+                      ? "Only this part of the site"
+                      : "Any address containing this word"}
+                </span>
+              </div>
               <Badge tone={entry.kind === "domain" ? "neutral" : "accent"}>
                 {entry.kind}
               </Badge>
@@ -315,6 +337,29 @@ function ListView({
         onConfirm={() => void run({ type: "clearList", list }, "List cleared")}
       />
     </div>
+  );
+}
+
+function PresetButtons() {
+  const run = useSend();
+  return (
+    <span className="mt-3 flex flex-wrap justify-center gap-2">
+      {PRESETS.map((preset) => (
+        <Button
+          key={preset.id}
+          size="sm"
+          onClick={() =>
+            void run(
+              { type: "addPreset", id: preset.id },
+              `Added ${preset.name.toLowerCase()} sites`,
+            )
+          }
+        >
+          <ListPlus aria-hidden="true" />
+          {preset.name}
+        </Button>
+      ))}
+    </span>
   );
 }
 

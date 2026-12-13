@@ -67,15 +67,19 @@ export function TimerRing({
   phase,
   paused,
   size = 168,
+  stroke = 8,
+  ticks = false,
   children,
 }: {
   progress: number;
   phase: Phase | null;
   paused?: boolean;
   size?: number;
+  stroke?: number;
+  /** Minute ticks inside the ring, like a watch face. */
+  ticks?: boolean;
   children: ReactNode;
 }) {
-  const stroke = 8;
   const radius = (size - stroke) / 2;
   const length = 2 * Math.PI * radius;
   const p = Math.min(1, Math.max(0, progress));
@@ -87,15 +91,49 @@ export function TimerRing({
         : phase === "focus"
           ? "var(--accent)"
           : "var(--break, #38bdf8)";
+  const glow = phase !== null && !paused;
+  const c = size / 2;
+  const inner = radius - stroke / 2 - 6;
   return (
     <div
       className="relative grid place-items-center"
       style={{ width: size, height: size }}
     >
-      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+      {glow && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-[22%] rounded-full opacity-[0.22] blur-2xl motion-reduce:hidden"
+          style={{ background: color }}
+        />
+      )}
+      <svg
+        width={size}
+        height={size}
+        className="relative -rotate-90"
+        aria-hidden="true"
+      >
+        {ticks &&
+          Array.from({ length: 60 }, (_, i) => {
+            const a = (i / 60) * 2 * Math.PI;
+            const major = i % 5 === 0;
+            const r1 = inner - (major ? 6 : 3);
+            return (
+              <line
+                key={i}
+                x1={c + inner * Math.cos(a)}
+                y1={c + inner * Math.sin(a)}
+                x2={c + r1 * Math.cos(a)}
+                y2={c + r1 * Math.sin(a)}
+                stroke="var(--border-strong)"
+                strokeOpacity={major ? 0.9 : 0.45}
+                strokeWidth={major ? 1.5 : 1}
+                strokeLinecap="round"
+              />
+            );
+          })}
         <circle
-          cx={size / 2}
-          cy={size / 2}
+          cx={c}
+          cy={c}
           r={radius}
           fill="none"
           stroke="var(--elevated)"
@@ -103,15 +141,15 @@ export function TimerRing({
         />
         {phase !== null && (
           <circle
-            cx={size / 2}
-            cy={size / 2}
+            cx={c}
+            cy={c}
             r={radius}
             fill="none"
             stroke={color}
             strokeWidth={stroke}
             strokeLinecap="round"
             strokeDasharray={length}
-            strokeDashoffset={length * (1 - p)}
+            strokeDashoffset={length * (1 - Math.max(p, 0.004))}
             className="transition-[stroke-dashoffset] duration-1000 ease-linear motion-reduce:transition-none"
           />
         )}
@@ -120,6 +158,96 @@ export function TimerRing({
         {children}
       </div>
     </div>
+  );
+}
+
+/** First-letter avatar for a site, coloured from its name so each site is recognisable. */
+export function SiteAvatar({
+  host,
+  size = 28,
+}: {
+  host: string;
+  size?: number;
+}) {
+  let hash = 0;
+  for (const ch of host) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const hue = hash % 360;
+  const letter =
+    host
+      .replace(/^www\./, "")
+      .charAt(0)
+      .toUpperCase() || "?";
+  return (
+    <span
+      aria-hidden="true"
+      className="grid shrink-0 place-items-center rounded-lg font-semibold text-white"
+      style={{
+        width: size,
+        height: size,
+        fontSize: Math.round(size * 0.45),
+        background: `linear-gradient(135deg, hsl(${hue} 62% 52%), hsl(${(hue + 28) % 360} 58% 40%))`,
+      }}
+    >
+      {letter}
+    </span>
+  );
+}
+
+/** Small uppercase pill naming the timer phase. */
+export function PhasePill({ timer }: { timer: TimerState }) {
+  const idle = timer.status === "idle";
+  const focus = timer.phase === "focus";
+  const label = idle
+    ? "Ready"
+    : timer.status === "paused"
+      ? "Paused"
+      : timer.status === "waiting"
+        ? "Up next"
+        : focus
+          ? "Focus"
+          : timer.phase === "longBreak"
+            ? "Long break"
+            : "Break";
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-[0.08em] uppercase",
+        idle || timer.status === "paused"
+          ? "bg-elevated text-muted"
+          : focus
+            ? "bg-accent-soft text-accent-fg"
+            : "bg-[color-mix(in_srgb,var(--break)_16%,transparent)] text-[var(--break)]",
+      )}
+    >
+      {label}
+    </span>
+  );
+}
+
+/** One dot per round; filled up to the current round. */
+export function RoundDots({ timer }: { timer: TimerState }) {
+  if (!timer.plan || timer.status === "idle") return null;
+  const total = timer.plan.rounds;
+  return (
+    <span
+      className="flex items-center gap-1"
+      role="img"
+      aria-label={`Round ${timer.round} of ${total}`}
+    >
+      {Array.from({ length: Math.min(total, 12) }, (_, i) => (
+        <span
+          key={i}
+          className={cn(
+            "size-1.5 rounded-full",
+            i < timer.round - 1
+              ? "bg-accent"
+              : i === timer.round - 1
+                ? "bg-accent ring-2 ring-[color-mix(in_srgb,var(--accent)_35%,transparent)]"
+                : "bg-[var(--border-strong)]",
+          )}
+        />
+      ))}
+    </span>
   );
 }
 
