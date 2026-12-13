@@ -116,7 +116,7 @@ export function OverviewTab() {
               >
                 {report.title || report.host}
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2 @[600px]:grid-cols-4">
                 <Stat
                   icon={<Palette />}
                   label="Colors"
@@ -218,7 +218,7 @@ export function OverviewTab() {
 
       {report && report.colors.length > 0 && (
         <Section title="Most used colors">
-          <ul className="grid grid-cols-2 gap-x-3 gap-y-1">
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-1 @[600px]:grid-cols-3">
             {report.colors.slice(0, 8).map((use) => (
               <li key={use.key} className="flex items-center gap-2 text-[12px]">
                 <SwatchChip color={use.color} size={14} />

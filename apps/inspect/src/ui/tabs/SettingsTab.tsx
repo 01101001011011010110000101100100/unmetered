@@ -3,9 +3,19 @@ import { ShieldCheck } from "lucide-react";
 import { COLOR_FORMATS, type ColorFormat } from "../../core/color";
 import type { CodeFormat } from "../../core/css-gen";
 import type { Unit } from "../../core/format";
-import type { PanelSide, ThemeSetting } from "../../core/settings";
+import {
+  PANEL_WIDTH,
+  type PanelSide,
+  type ThemeSetting,
+} from "../../core/settings";
 import { useController, useInspector } from "../context";
 import { Section } from "../parts";
+
+const WIDTH_PRESETS = [
+  { id: "compact", label: "Compact", width: 380 },
+  { id: "default", label: "Default", width: PANEL_WIDTH.default },
+  { id: "wide", label: "Wide", width: 600 },
+];
 
 export function SettingsTab() {
   const controller = useController();
@@ -37,6 +47,27 @@ export function SettingsTab() {
               { value: "left", label: "Left" },
               { value: "right", label: "Right" },
             ]}
+          />
+        </SettingRow>
+        <SettingRow
+          title="Panel width"
+          description="Or drag the panel's inner edge."
+        >
+          <Segmented<string>
+            size="sm"
+            label="Panel width"
+            value={
+              WIDTH_PRESETS.find((p) => p.width === settings.width)?.id ??
+              "custom"
+            }
+            onValueChange={(id) => {
+              const preset = WIDTH_PRESETS.find((p) => p.id === id);
+              if (preset) update({ width: preset.width });
+            }}
+            options={WIDTH_PRESETS.map((p) => ({
+              value: p.id,
+              label: p.label,
+            }))}
           />
         </SettingRow>
         <SettingRow

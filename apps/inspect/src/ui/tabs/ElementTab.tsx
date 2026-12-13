@@ -159,7 +159,11 @@ function Header({ info }: { info: ElementInfo }) {
             )}
           </p>
         </div>
-        <div className="grid shrink-0 grid-cols-2 gap-0.5">
+        <div
+          className="flex shrink-0 items-center gap-0.5 rounded-lg border border-line bg-surface p-0.5"
+          role="group"
+          aria-label="Navigate the page"
+        >
           <IconButton
             label="Parent (↑)"
             disabled={!info.canParent}

@@ -458,4 +458,12 @@ describe("messages and settings", () => {
       colorFormat: "hex",
     });
   });
+
+  it("clamps the stored panel width", () => {
+    expect(parseSettings({ width: 10 }).width).toBe(360);
+    expect(parseSettings({ width: 5000 }).width).toBe(800);
+    expect(parseSettings({ width: 512.4 }).width).toBe(512);
+    expect(parseSettings({ width: "wide" }).width).toBe(460);
+    expect(parseSettings({ width: Number.NaN }).width).toBe(460);
+  });
 });

@@ -18,7 +18,7 @@ close it.
 | Type      | Font families with weights, web font files, text styles by role with live previews, locate every usage                                                                            |
 | Assets    | Images, inline SVGs (sanitized), CSS backgrounds, icons, social images, video posters and font files; search, filter, download one, download all or ZIP                         |
 | Contrast  | WCAG AA/AAA check of every text element against its real composited background, grouped issues with locate, suggested passing color, manual checker                             |
-| Interface | Light/dark/system theme, left or right panel, minimize, keyboard navigation (arrows walk the DOM, Esc stops), panel isolated in a closed shadow root so page CSS cannot break it |
+| Interface | Light/dark/system theme, resizable panel (drag its edge; 360–800 px) on either side, minimize, keyboard navigation (arrows walk the DOM, Esc stops), panel isolated in a closed shadow root so page CSS cannot break it |
 
 ## How it works
 

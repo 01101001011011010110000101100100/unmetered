@@ -170,7 +170,7 @@ function AssetsContent() {
           No assets match this filter.
         </p>
       ) : view === "grid" ? (
-        <ul className="grid grid-cols-3 gap-2 px-4 py-3">
+        <ul className="grid grid-cols-3 gap-2 px-4 py-3 @[560px]:grid-cols-4 @[720px]:grid-cols-5">
           {assets.map((asset) => (
             <li
               key={asset.key}

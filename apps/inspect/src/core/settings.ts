@@ -14,6 +14,17 @@ export interface Settings {
   codeFormat: CodeFormat;
   /** Show margin/padding shading while hovering. */
   boxModel: boolean;
+  /** Panel width in CSS px (clamped to the viewport when shown). */
+  width: number;
+}
+
+export const PANEL_WIDTH = { min: 360, max: 800, default: 460 } as const;
+
+export function clampWidth(value: number): number {
+  if (!Number.isFinite(value)) return PANEL_WIDTH.default;
+  return Math.round(
+    Math.min(PANEL_WIDTH.max, Math.max(PANEL_WIDTH.min, value)),
+  );
 }
 
 export const SETTINGS_KEY = "inspect-settings";
@@ -26,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   side: "right",
   codeFormat: "css",
   boxModel: true,
+  width: PANEL_WIDTH.default,
 };
 
 const pick = <T extends string>(
@@ -70,5 +82,9 @@ export function parseSettings(raw: unknown): Settings {
       typeof value.boxModel === "boolean"
         ? value.boxModel
         : DEFAULT_SETTINGS.boxModel,
+    width:
+      typeof value.width === "number"
+        ? clampWidth(value.width)
+        : DEFAULT_SETTINGS.width,
   };
 }

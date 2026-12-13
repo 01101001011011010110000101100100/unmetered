@@ -144,7 +144,7 @@ function ColorsContent() {
             </Chip>
           ))}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Segmented<ColorFormat>
             size="sm"
             label="Color format"
@@ -185,7 +185,7 @@ function ColorsContent() {
         <ColorDetail use={selected} onClose={() => setSelectedKey(null)} />
       )}
 
-      <div className="grid grid-cols-4 gap-2 px-4 py-3">
+      <div className="grid grid-cols-4 gap-2 px-4 py-3 @[520px]:grid-cols-5 @[640px]:grid-cols-6 @[760px]:grid-cols-7">
         {colors.map((use) => (
           <button
             key={use.key}

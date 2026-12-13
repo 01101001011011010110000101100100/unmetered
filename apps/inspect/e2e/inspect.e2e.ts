@@ -197,14 +197,38 @@ test("minimize, reopen and page CSP does not block styles", async () => {
     // The panel is styled: its computed width comes from the adopted sheet.
     const host = await shadow.host();
     expect(host).not.toBeNull();
-    const aside = await shadow.find((n) => n.nodeName === "ASIDE");
+    expect(await shadow.find((n) => n.nodeName === "ASIDE")).toBeTruthy();
     const cdp = await page.context().newCDPSession(page);
-    const { model } = (await cdp.send("DOM.getBoxModel", {
-      backendNodeId: aside!.backendNodeId,
-    })) as { model: { width: number } };
-    expect(model.width).toBe(400);
-    await cdp.detach();
+    const asideBox = async () => {
+      const node = await shadow.find((n) => n.nodeName === "ASIDE");
+      const { model } = (await cdp.send("DOM.getBoxModel", {
+        backendNodeId: node!.backendNodeId,
+      })) as { model: { width: number; height: number } };
+      return model;
+    };
+    const viewportHeight = await page.evaluate(() => innerHeight);
+    // top/bottom insets come only from the adopted stylesheet.
+    expect(await asideBox()).toMatchObject({
+      width: 460,
+      height: viewportHeight - 16,
+    });
     await page.screenshot({ path: path.join(SHOTS, "csp-page.png") });
+
+    // Drag the inner edge 100px toward the page: the panel widens.
+    const handle = await shadow.find(
+      (n) => attr(n, "aria-label") === "Resize panel",
+    );
+    const { model: handleBox } = (await cdp.send("DOM.getBoxModel", {
+      backendNodeId: handle!.backendNodeId,
+    })) as { model: { content: number[] } };
+    const hx = (handleBox.content[0] + handleBox.content[2]) / 2;
+    const hy = (handleBox.content[1] + handleBox.content[5]) / 2;
+    await page.mouse.move(hx, hy);
+    await page.mouse.down();
+    await page.mouse.move(hx - 50, hy, { steps: 4 });
+    await page.mouse.move(hx - 100, hy, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(async () => (await asideBox()).width).toBe(560);
 
     await shadow.click(
       (await shadow.find(
@@ -222,6 +246,9 @@ test("minimize, reopen and page CSP does not block styles", async () => {
       ))!,
     );
     await shadow.waitForText("Overview");
+    // The width was saved and survives remounting the panel.
+    expect((await asideBox()).width).toBe(560);
+    await cdp.detach();
     expect(session.externalRequests).toEqual([]);
   } finally {
     await session.close();

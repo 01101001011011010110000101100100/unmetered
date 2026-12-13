@@ -1,5 +1,7 @@
 import { Button, cn, Kbd, Progress } from "@unmetered/ui";
 import {
+  CircleAlert,
+  CircleCheck,
   ChevronDown,
   ChevronUp,
   Crosshair,
@@ -10,7 +12,8 @@ import {
   Settings as SettingsIcon,
   X,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { clampWidth, PANEL_WIDTH } from "../core/settings";
 import type { Controller } from "../page/controller";
 import type { Tab } from "../page/store";
 import { ControllerContext, useController, useInspector } from "./context";
@@ -88,6 +91,9 @@ function Panel({ side }: { side: "left" | "right" }) {
   const tab = useInspector((s) => s.tab);
   const inspecting = useInspector((s) => s.inspecting);
   const host = useInspector((s) => s.scan.report?.host);
+  const savedWidth = useInspector((s) => s.settings.width);
+  const [dragWidth, setDragWidth] = useState<number | null>(null);
+  const width = dragWidth ?? savedWidth;
   const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -108,10 +114,21 @@ function Panel({ side }: { side: "left" | "right" }) {
         event.preventDefault();
       }}
       className={cn(
-        "fixed top-2 bottom-2 flex w-[400px] max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-xl border border-line-strong bg-panel text-fg shadow-[var(--panel-shadow)]",
+        "fixed top-2 bottom-2 flex max-w-[calc(100vw-16px)] flex-col overflow-hidden rounded-xl border border-line-strong bg-panel text-fg shadow-[var(--panel-shadow)]",
         side === "left" ? "left-2" : "right-2",
+        dragWidth !== null && "select-none",
       )}
+      style={{ width }}
     >
+      <ResizeHandle
+        side={side}
+        width={width}
+        onPreview={setDragWidth}
+        onCommit={(next) => {
+          setDragWidth(null);
+          if (next !== savedWidth) controller.updateSettings({ width: next });
+        }}
+      />
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3">
         <InspectLogo size={26} />
         <div className="min-w-0 flex-1 leading-tight">
@@ -182,7 +199,7 @@ function Panel({ side }: { side: "left" | "right" }) {
 
       <main
         ref={mainRef}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        className="@container min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
         {tab === "overview" && <OverviewTab />}
         {tab === "element" && <ElementTab />}
@@ -210,6 +227,90 @@ function Panel({ side }: { side: "left" | "right" }) {
   );
 }
 
+/**
+ * Drag (or focus and use arrow keys) on the panel's inner edge to resize.
+ * Double-click resets. The width is saved on release, not on every move.
+ */
+function ResizeHandle({
+  side,
+  width,
+  onPreview,
+  onCommit,
+}: {
+  side: "left" | "right";
+  width: number;
+  onPreview: (width: number) => void;
+  onCommit: (width: number) => void;
+}) {
+  const start = useRef<{ x: number; width: number } | null>(null);
+  const latest = useRef(width);
+  // Dragging toward the page widens the panel.
+  const direction = side === "right" ? -1 : 1;
+  const max = () =>
+    Math.min(PANEL_WIDTH.max, Math.max(PANEL_WIDTH.min, innerWidth - 16));
+  const fit = (value: number) => Math.min(max(), clampWidth(value));
+
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Resize panel"
+      aria-valuemin={PANEL_WIDTH.min}
+      aria-valuemax={max()}
+      aria-valuenow={Math.round(width)}
+      tabIndex={0}
+      title="Drag to resize · double-click to reset"
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        start.current = { x: event.clientX, width };
+        latest.current = width;
+      }}
+      onPointerMove={(event) => {
+        if (!start.current) return;
+        latest.current = fit(
+          start.current.width + (event.clientX - start.current.x) * direction,
+        );
+        onPreview(latest.current);
+      }}
+      onPointerUp={() => {
+        if (!start.current) return;
+        start.current = null;
+        onCommit(latest.current);
+      }}
+      onPointerCancel={() => {
+        if (!start.current) return;
+        start.current = null;
+        onCommit(latest.current);
+      }}
+      onDoubleClick={() => onCommit(PANEL_WIDTH.default)}
+      onKeyDown={(event) => {
+        const step = event.shiftKey ? 80 : 20;
+        let next: number | null = null;
+        if (event.key === "ArrowLeft") next = width + step * direction * -1;
+        else if (event.key === "ArrowRight") next = width + step * direction;
+        else if (event.key === "Home") next = PANEL_WIDTH.min;
+        else if (event.key === "End") next = max();
+        else if (event.key === "Enter") next = PANEL_WIDTH.default;
+        if (next === null) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onCommit(fit(next));
+      }}
+      className={cn(
+        "group absolute top-0 bottom-0 z-20 flex w-2 cursor-ew-resize touch-none items-center justify-center outline-none",
+        side === "right" ? "left-0" : "right-0",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className="h-10 w-1 rounded-full bg-line-strong opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:bg-[var(--ring)] group-focus-visible:opacity-100 group-active:bg-[var(--accent)] group-active:opacity-100"
+      />
+    </div>
+  );
+}
+
 function TabButton({
   id,
   label,
@@ -233,7 +334,7 @@ function TabButton({
       onClick={() => controller.setTab(id)}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "relative flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-[12.5px] font-medium transition-colors",
+        "relative flex h-10 shrink-0 grow items-center justify-center gap-1.5 px-2.5 text-[12.5px] font-medium transition-colors",
         active ? "text-fg" : "text-muted hover:text-fg",
       )}
     >
@@ -349,13 +450,21 @@ function ToastView() {
           key={toast.id}
           role={toast.tone === "error" ? "alert" : "status"}
           className={cn(
-            "animate-pop max-w-full rounded-lg border px-3 py-2 text-[12.5px] shadow-pop",
+            "animate-pop flex max-w-full items-center gap-2 rounded-lg border px-3 py-2 text-[12.5px] shadow-pop",
             toast.tone === "error"
               ? "border-[color-mix(in_srgb,var(--danger)_40%,transparent)] bg-surface text-danger"
               : "border-line-strong bg-surface text-fg",
           )}
         >
-          {toast.message}
+          {toast.tone === "error" ? (
+            <CircleAlert className="size-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <CircleCheck
+              className="size-4 shrink-0 text-accent-fg"
+              aria-hidden="true"
+            />
+          )}
+          <span className="min-w-0 break-words">{toast.message}</span>
         </div>
       )}
     </div>
