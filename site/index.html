@@ -137,6 +137,12 @@
         width: min(1180px, calc(100% - 40px));
         margin-inline: auto;
       }
+      a.policy {
+        margin-left: 4px;
+        color: var(--accent-text, inherit);
+        font-weight: 600;
+        white-space: nowrap;
+      }
       [hidden] {
         display: none !important;
       }
@@ -2922,6 +2928,9 @@
                 <div>
                   Reads a page <b>only after you click</b> its button
                   (<code>activeTab</code>). Saved tables stay in your browser.
+                  <a class="policy" href="privacy/tables.html"
+                    >Privacy policy</a
+                  >
                 </div>
               </div>
             </div>
@@ -3083,6 +3092,9 @@
                 <div>
                   Opens <b>only on the tab you click it on</b>. Downloads happen
                   only when you ask.
+                  <a class="policy" href="privacy/inspect.html"
+                    >Privacy policy</a
+                  >
                 </div>
               </div>
             </div>
@@ -3252,6 +3264,7 @@
                 <div>
                   <b>No Chrome permissions at all.</b> The app page blocks every
                   network request, and JavaScript inside PDFs never runs.
+                  <a class="policy" href="privacy/pdf.html">Privacy policy</a>
                 </div>
               </div>
             </div>
@@ -3602,6 +3615,7 @@
             <a href="#inspect">Inspect</a>
             <a href="#pdf">PDF</a>
             <a href="#install">Install</a>
+            <a href="privacy/index.html">Privacy</a>
             <a href="#" data-repo hidden>GitHub</a>
           </nav>
         </div>

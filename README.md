@@ -33,6 +33,10 @@ Chrome Web Store. None is published yet.
 
 Each extension's privacy policy: [Tables](apps/tables/release/PRIVACY.md) ·
 [Inspect](apps/inspect/release/PRIVACY.md) · [PDF](apps/pdf/release/PRIVACY.md).
+The same policies are published as web pages in [`site/privacy/`](site/privacy/)
+(`<pages-url>/privacy/tables.html`, `inspect.html`, `pdf.html`); use those URLs
+as the privacy policy link in each Chrome Web Store listing. Keep the Markdown
+and HTML versions in step when either changes.
 
 ## Try them from source
 
