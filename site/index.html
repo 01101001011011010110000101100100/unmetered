@@ -694,10 +694,10 @@
         min-height: 22px;
       }
       .paywall {
-        position: absolute;
-        left: 50%;
-        bottom: 22%;
-        transform: translate(-50%, 10px);
+        /* In flow under the sub-line, so it never covers the text. */
+        position: relative;
+        margin-top: 8px;
+        transform: translateY(6px);
         opacity: 0;
         display: inline-flex;
         align-items: center;
@@ -718,7 +718,7 @@
       }
       .meter.locked .paywall {
         opacity: 1;
-        transform: translate(-50%, 0);
+        transform: none;
       }
       .paywall svg {
         width: 13px;
@@ -726,7 +726,7 @@
       }
       .meter.locked .paywall.cut {
         opacity: 0;
-        transform: translate(-50%, 0) scale(0.6) rotate(-8deg);
+        transform: scale(0.6) rotate(-8deg);
       }
       .slash {
         position: absolute;
@@ -815,12 +815,16 @@
         top: 0;
       }
       .orbit .sat:nth-child(2) {
-        left: 93.3%;
-        top: 75%;
+        left: 100%;
+        top: 50%;
       }
       .orbit .sat:nth-child(3) {
-        left: 6.7%;
-        top: 75%;
+        left: 50%;
+        top: 100%;
+      }
+      .orbit .sat:nth-child(4) {
+        left: 0;
+        top: 50%;
       }
       @keyframes spin {
         to {
@@ -1827,6 +1831,164 @@
         transform: translate(-50%, -50%) scale(1);
       }
 
+      /* Focus demo */
+      .focus-badge {
+        padding: 2px 6px;
+        border-radius: 4px;
+        background: #a3e635;
+        color: #101217;
+        font: 700 9.5px/1.2 var(--mono);
+        opacity: 0;
+        transform: scale(0.6);
+        transition: all 0.4s var(--ease);
+      }
+      .s1 .focus-badge {
+        opacity: 1;
+        transform: none;
+      }
+      .url .focus-badge {
+        margin-left: auto;
+      }
+      .url .focus-badge + .ext {
+        margin-left: 0;
+      }
+      .focus-feed {
+        position: absolute;
+        inset: 0;
+        background: #f1f3f6;
+        padding: 5% 18%;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        transition: filter 0.6s var(--ease);
+      }
+      .s2 .focus-feed {
+        filter: blur(6px) saturate(0.4);
+      }
+      .post {
+        display: grid;
+        grid-template-columns: 26px 1fr;
+        gap: 8px;
+        padding: 10px;
+        border-radius: 10px;
+        background: #fff;
+        box-shadow: 0 2px 8px -4px rgba(15, 23, 42, 0.25);
+      }
+      .post .av {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+      }
+      .post .media {
+        height: 52px;
+        border-radius: 6px;
+        margin-top: 6px;
+        background: linear-gradient(135deg, #fda4af, #f59e0b);
+      }
+      .post:nth-child(2) .media {
+        background: linear-gradient(135deg, #a5b4fc, #22d3ee);
+      }
+      .focus-block {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background:
+          radial-gradient(
+            ellipse at 50% 15%,
+            rgba(163, 230, 53, 0.14),
+            transparent 60%
+          ),
+          rgba(15, 17, 21, 0.93);
+        opacity: 0;
+        transition: opacity 0.5s var(--ease);
+      }
+      .s2 .focus-block {
+        opacity: 1;
+      }
+      .focus-card {
+        width: 62%;
+        padding: 18px 16px 16px;
+        border-radius: 14px;
+        background: #191c23;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.7);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        text-align: center;
+        transform: translateY(14px) scale(0.96);
+        transition: transform 0.6s var(--ease);
+      }
+      .s2 .focus-card {
+        transform: none;
+      }
+      .focus-card h5 {
+        margin: 2px 0 0;
+        font-size: 14px;
+      }
+      .focus-card p {
+        margin: 0;
+        color: #8b8f99;
+        font-size: 10.5px;
+      }
+      .focus-card p b {
+        color: #e4e4e7;
+      }
+      .focus-ring {
+        position: relative;
+        width: 74px;
+        height: 74px;
+        margin: 4px 0;
+      }
+      .focus-ring svg {
+        width: 100%;
+        height: 100%;
+        transform: rotate(-90deg);
+      }
+      .focus-ring circle {
+        fill: none;
+        stroke-width: 6;
+      }
+      .focus-ring .track {
+        stroke: #252a34;
+      }
+      .focus-ring .value {
+        stroke: #a3e635;
+        stroke-linecap: round;
+        stroke-dasharray: 100 100;
+        stroke-dashoffset: 0;
+        transition: stroke-dashoffset 0.8s var(--ease);
+      }
+      .focus-ring span {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        font: 700 14px/1 var(--mono);
+        color: #e4e4e7;
+      }
+      .focus-actions {
+        display: flex;
+        gap: 6px;
+        margin-top: 4px;
+      }
+      .focus-actions i {
+        font-style: normal;
+        font-size: 10px;
+        font-weight: 700;
+        padding: 5px 9px;
+        border-radius: 7px;
+        background: #a3e635;
+        color: #101217;
+      }
+      .focus-actions i + i {
+        background: transparent;
+        color: #8b8f99;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+      }
+
       /* ---------- Principles (bento) ---------- */
       .bento {
         display: grid;
@@ -2684,7 +2846,7 @@
         <div class="wrap">
           <div>
             <span class="pill fade-up" style="animation-delay: 0.05s">
-              <b>3</b> free browser extensions
+              <b>4</b> free browser extensions
               <span class="dot-live" aria-hidden="true"></span> open source
             </span>
             <h1>
@@ -2732,6 +2894,9 @@
               <div class="sat">
                 <img src="assets/pdf.svg" alt="" width="58" height="58" />
               </div>
+              <div class="sat">
+                <img src="assets/focus.svg" alt="" width="58" height="58" />
+              </div>
             </div>
             <div
               class="meter"
@@ -2765,9 +2930,9 @@
                 </div>
                 <div class="meter-num" id="meter-num">3</div>
                 <div class="meter-sub" id="meter-sub">of 3</div>
-              </div>
-              <div class="paywall" aria-hidden="true">
-                <svg><use href="#i-lock" /></svg>Upgrade to continue
+                <div class="paywall" aria-hidden="true">
+                  <svg><use href="#i-lock" /></svg>Upgrade to continue
+                </div>
               </div>
               <div class="slash" aria-hidden="true"></div>
               <div class="burst" aria-hidden="true"></div>
@@ -2813,7 +2978,7 @@
 
           <div class="stats">
             <div class="stat spot reveal" style="--d: 0s">
-              <div class="stat-num" data-count="3" data-from="0">3</div>
+              <div class="stat-num" data-count="4" data-from="0">4</div>
               <div class="stat-label">extensions, every feature included</div>
             </div>
             <div class="stat spot reveal" style="--d: 0.08s">
@@ -2856,6 +3021,7 @@
                 ><img src="assets/inspect.svg" alt="" />Inspect</a
               >
               <a href="#pdf"><img src="assets/pdf.svg" alt="" />PDF</a>
+              <a href="#focus"><img src="assets/focus.svg" alt="" />Focus</a>
             </nav>
           </div>
 
@@ -3306,6 +3472,150 @@
               </p>
             </div>
           </article>
+          <!-- Focus -->
+          <article class="product flip" id="focus">
+            <div class="product-copy reveal">
+              <img
+                class="product-icon"
+                src="assets/focus.svg"
+                alt=""
+                width="64"
+                height="64"
+              />
+              <div class="product-meta">
+                <span class="badge lime">v1.0.0</span>
+                <span class="badge">Chrome · Manifest V3</span>
+                <span class="badge">No network access</span>
+              </div>
+              <h3>Unmetered Focus</h3>
+              <p class="tagline">
+                A site blocker and focus timer with nothing held back.
+              </p>
+              <ul class="features">
+                <li>
+                  <svg><use href="#i-check" /></svg>
+                  <div>
+                    <b>Unlimited lists</b>
+                    <span
+                      >— block whole sites, single paths or keywords, or allow
+                      only the sites you need.</span
+                    >
+                  </div>
+                </li>
+                <li>
+                  <svg><use href="#i-check" /></svg>
+                  <div>
+                    <b>Schedules &amp; focus timer</b>
+                    <span
+                      >— named schedules by day and time, plus focus rounds with
+                      breaks and a toolbar countdown.</span
+                    >
+                  </div>
+                </li>
+                <li>
+                  <svg><use href="#i-check" /></svg>
+                  <div>
+                    <b>Friction, not guilt</b>
+                    <span
+                      >— a calm blocked page, a wait or a typed phrase to
+                      unblock, locks and an optional password.</span
+                    >
+                  </div>
+                </li>
+                <li>
+                  <svg><use href="#i-check" /></svg>
+                  <div>
+                    <b>Honest about limits</b>
+                    <span
+                      >— it says plainly that any extension can be switched off,
+                      instead of promising the impossible.</span
+                    >
+                  </div>
+                </li>
+              </ul>
+              <div class="chips">
+                <span class="chip">Block list</span
+                ><span class="chip">Allow list</span
+                ><span class="chip">Schedules</span
+                ><span class="chip">Pomodoro</span
+                ><span class="chip">Presets</span
+                ><span class="chip">Stats</span>
+              </div>
+              <div class="perm">
+                <svg><use href="#i-shield" /></svg>
+                <div>
+                  <b>Blocks with Chrome's own rule engine.</b> No host access,
+                  no page content read and no network requests; your lists and
+                  stats stay on this device.
+                  <a class="policy" href="privacy/focus.html">Privacy policy</a>
+                </div>
+              </div>
+            </div>
+            <div class="stage reveal" style="--d: 0.1s">
+              <div class="window demo" data-demo="focus" aria-hidden="true">
+                <div class="chrome">
+                  <i></i><i></i><i></i>
+                  <div class="url">
+                    <span id="focus-url">news.example</span>
+                    <span class="focus-badge" id="focus-badge">25m</span>
+                    <img class="ext" src="assets/focus.svg" alt="" />
+                  </div>
+                </div>
+                <div class="screen">
+                  <div class="focus-feed">
+                    <div class="post">
+                      <div class="av" style="background: #f472b6"></div>
+                      <div>
+                        <div class="skel" style="width: 40%"></div>
+                        <div class="skel" style="width: 85%"></div>
+                        <div class="media"></div>
+                      </div>
+                    </div>
+                    <div class="post">
+                      <div class="av" style="background: #60a5fa"></div>
+                      <div>
+                        <div class="skel" style="width: 55%"></div>
+                        <div class="skel" style="width: 70%"></div>
+                        <div class="media"></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="focus-block">
+                    <div class="focus-card">
+                      <img
+                        src="assets/focus.svg"
+                        alt=""
+                        width="30"
+                        height="30"
+                      />
+                      <h5>Time to focus</h5>
+                      <p><b id="focus-host">social.example</b> is blocked.</p>
+                      <div class="focus-ring">
+                        <svg viewBox="0 0 40 40">
+                          <circle class="track" cx="20" cy="20" r="16" />
+                          <circle
+                            class="value"
+                            id="focus-arc"
+                            cx="20"
+                            cy="20"
+                            r="16"
+                            pathLength="100"
+                          />
+                        </svg>
+                        <span id="focus-time">24:59</span>
+                      </div>
+                      <div class="focus-actions">
+                        <i>Go back</i><i>Unblock…</i>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <p class="demo-caption">
+                Illustration of a focus round blocking a distracting site.
+              </p>
+            </div>
+          </article>
         </div>
       </section>
 
@@ -3515,6 +3825,22 @@
             </div>
             <div class="crow" role="row">
               <div class="tool" role="cell">
+                <img src="assets/focus.svg" alt="" />
+                <div>
+                  Schedules, locked mode &amp; password<small
+                    >Unmetered Focus</small
+                  >
+                </div>
+              </div>
+              <div class="no" role="cell">
+                <svg><use href="#i-x" /></svg>Premium plans
+              </div>
+              <div class="yes" role="cell">
+                <svg><use href="#i-check" /></svg>Included
+              </div>
+            </div>
+            <div class="crow" role="row">
+              <div class="tool" role="cell">
                 <img src="assets/mark.svg" alt="" />
                 <div>Account required<small>All extensions</small></div>
               </div>
@@ -3541,7 +3867,7 @@
               <span class="eyebrow">Get them</span>
               <h2>Coming to the Chrome Web Store.</h2>
               <p class="section-lead">
-                All three extensions are at version 1.0.0 and in final testing
+                All four extensions are at version 1.0.0 and in final testing
                 before store submission. Until then, you can build them from
                 source and load them in Chrome in a couple of minutes.
               </p>
@@ -4138,6 +4464,61 @@
             ],
             9400,
           );
+        }
+
+        /* ---- Focus demo ---- */
+        var fdemo = document.querySelector('[data-demo="focus"]');
+        var furl = document.getElementById("focus-url");
+        var ftime = document.getElementById("focus-time");
+        var farc = document.getElementById("focus-arc");
+        function focusTick(sec) {
+          var left = 25 * 60 - sec;
+          ftime.textContent =
+            Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+          // Exaggerated so the arc visibly moves within the loop.
+          farc.style.strokeDashoffset = String(sec * 6);
+        }
+        function focusReset() {
+          setStage(fdemo, 0);
+          furl.textContent = "news.example";
+          focusTick(1);
+        }
+        if (reduce) {
+          furl.textContent = "social.example";
+          focusTick(1);
+          setStage(fdemo, 2);
+        } else {
+          var fsteps = [
+            [0, focusReset],
+            [
+              900,
+              function () {
+                setStage(fdemo, 1);
+              },
+            ],
+            [
+              2200,
+              function () {
+                furl.textContent = "social.example";
+              },
+            ],
+            [
+              2600,
+              function () {
+                setStage(fdemo, 2);
+              },
+            ],
+          ];
+          for (var fs = 2; fs <= 6; fs++)
+            fsteps.push([
+              2600 + (fs - 1) * 1000,
+              (function (sec) {
+                return function () {
+                  focusTick(sec);
+                };
+              })(fs),
+            ]);
+          timeline(fdemo, fsteps, 9000);
         }
 
         /* ---- Typed code line ---- */
