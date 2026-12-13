@@ -1,7 +1,7 @@
 import {
   Button,
+  cn,
   EmptyState,
-  Segmented,
   Spinner,
   Switch,
   ToastProvider,
@@ -9,6 +9,7 @@ import {
 } from "@unmetered/ui";
 import {
   Ban,
+  Check,
   CircleAlert,
   Globe,
   Pause,
@@ -25,8 +26,11 @@ import { remaining } from "../core/timer";
 import {
   FocusMark,
   LockNote,
+  PhasePill,
   phaseText,
   PolicySummary,
+  RoundDots,
+  SiteAvatar,
   TimerRing,
 } from "./parts";
 import { openOptions, send, useLive, useThemeSync, type Live } from "./state";
@@ -98,14 +102,31 @@ function Loaded({ live }: { live: Live }) {
 
       <section
         aria-label="Focus timer"
-        className="flex flex-col items-center gap-3 px-4 pt-5 pb-4"
+        className="relative flex flex-col items-center gap-3 overflow-hidden px-4 pt-3.5 pb-3.5"
       >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-44 opacity-60"
+          style={{
+            background: `radial-gradient(60% 70% at 50% 0%, color-mix(in srgb, ${
+              !active || timer.status === "paused"
+                ? "var(--border-strong)"
+                : timer.phase === "focus"
+                  ? "var(--accent)"
+                  : "var(--break)"
+            } 16%, transparent), transparent)`,
+          }}
+        />
         <TimerRing
           progress={progress}
           phase={active ? timer.phase : null}
           paused={timer.status !== "running"}
+          size={176}
+          stroke={9}
+          ticks
         >
-          <div>
+          <div className="flex flex-col items-center gap-1.5">
+            <PhasePill timer={timer} />
             <p
               className="tabular text-[40px] leading-none font-semibold tracking-tight"
               data-testid="countdown"
@@ -115,84 +136,149 @@ function Loaded({ live }: { live: Live }) {
                 active ? left : settings.timer.focusMinutes * 60_000,
               )}
             </p>
-            <p className="mt-1.5 text-[12px] text-muted" data-testid="phase">
+            <p className="sr-only" data-testid="phase">
               {phaseText(timer)}
             </p>
+            {active ? (
+              <RoundDots timer={timer} />
+            ) : (
+              <p className="text-[11px] text-muted">
+                {settings.timer.rounds}{" "}
+                {settings.timer.rounds === 1 ? "round" : "rounds"} ·{" "}
+                {settings.timer.breakMinutes} min breaks
+              </p>
+            )}
           </div>
         </TimerRing>
-        <div className="flex items-center gap-2">
-          {timer.status === "idle" && (
+
+        {timer.status === "idle" ? (
+          <div className="flex w-full flex-col gap-2.5">
+            <div
+              className="grid grid-cols-4 gap-1 rounded-lg bg-elevated p-1"
+              role="radiogroup"
+              aria-label="Focus length"
+            >
+              {[15, 25, 45, 60].map((minutes) => {
+                const on = settings.timer.focusMinutes === minutes;
+                return (
+                  <button
+                    key={minutes}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    className={cn(
+                      "tabular h-7 rounded-md text-[12px] font-medium transition-colors",
+                      on
+                        ? "bg-surface text-fg shadow-xs"
+                        : "text-muted hover:text-fg",
+                    )}
+                    onClick={async () => {
+                      const r = await send({
+                        type: "updateSettings",
+                        patch: { timer: { focusMinutes: minutes } },
+                      });
+                      if (!r.ok) toast({ title: r.error, tone: "error" });
+                    }}
+                  >
+                    {minutes} min
+                  </button>
+                );
+              })}
+            </div>
             <Button
               variant="primary"
-              className="h-9 px-5"
+              className="h-10 w-full text-[14px]"
               onClick={() => void act("start")}
             >
               <Play aria-hidden="true" />
               Start focus
             </Button>
-          )}
-          {timer.status === "running" && (
+          </div>
+        ) : (
+          <div className="flex w-full items-center gap-2">
+            {timer.status === "running" ? (
+              <Button
+                className="h-10 flex-1"
+                disabled={busyLocked}
+                onClick={() => void act("pause")}
+              >
+                <Pause aria-hidden="true" />
+                Pause
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                className="h-10 flex-1"
+                onClick={() => void act("resume")}
+              >
+                <Play aria-hidden="true" />
+                {timer.status === "waiting"
+                  ? `Start ${timer.phase === "focus" ? "focus" : "break"}`
+                  : "Resume"}
+              </Button>
+            )}
             <Button
-              className="h-9 px-4"
+              variant="subtle"
+              size="icon"
+              className="size-10"
+              aria-label="Skip to next phase"
+              title="Skip to next phase"
               disabled={busyLocked}
-              onClick={() => void act("pause")}
+              onClick={() => void act("skip")}
             >
-              <Pause aria-hidden="true" />
-              Pause
+              <SkipForward />
             </Button>
-          )}
-          {(timer.status === "paused" || timer.status === "waiting") && (
             <Button
-              variant="primary"
-              className="h-9 px-4"
-              onClick={() => void act("resume")}
+              variant="subtle"
+              size="icon"
+              className="size-10"
+              aria-label="Stop session"
+              title="Stop session"
+              disabled={busyLocked}
+              onClick={() => void act("stop")}
             >
-              <Play aria-hidden="true" />
-              {timer.status === "waiting"
-                ? `Start ${timer.phase === "focus" ? "focus" : "break"}`
-                : "Resume"}
+              <Square />
             </Button>
-          )}
-          {active && (
-            <>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Skip to next phase"
-                title="Skip to next phase"
-                disabled={busyLocked}
-                onClick={() => void act("skip")}
-              >
-                <SkipForward />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Stop session"
-                title="Stop session"
-                disabled={busyLocked}
-                onClick={() => void act("stop")}
-              >
-                <Square />
-              </Button>
-            </>
-          )}
-        </div>
-        {timer.status === "idle" && (
-          <p className="text-[11.5px] text-subtle">
-            {settings.timer.focusMinutes} min focus ·{" "}
-            {settings.timer.breakMinutes} min break · {settings.timer.rounds}{" "}
-            {settings.timer.rounds === 1 ? "round" : "rounds"}
-          </p>
+          </div>
         )}
       </section>
 
-      <div className="flex flex-col gap-2.5 border-t border-line px-4 py-3">
-        <PolicySummary
-          policy={policy}
-          now={now}
-          className="rounded-lg border border-line bg-surface p-2.5"
-        />
+      <div className="flex flex-col gap-2 border-t border-line px-4 py-3">
+        <div
+          className={cn(
+            "rounded-lg border",
+            policy.mode === "off"
+              ? "border-line bg-surface"
+              : "border-[color-mix(in_srgb,var(--accent)_35%,transparent)] bg-[color-mix(in_srgb,var(--accent)_7%,var(--surface))]",
+          )}
+        >
+          <PolicySummary policy={policy} now={now} className="p-2.5" />
+          <div className="flex items-center justify-between gap-3 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-2.5 py-2">
+            <label
+              htmlFor="always"
+              className="min-w-0 text-[12px] leading-tight text-muted"
+            >
+              <span className="font-medium text-fg">Always block my list</span>
+              <span className="block text-[11px]">
+                {settings.alwaysBlock
+                  ? "On, even outside schedules and focus"
+                  : "Only during schedules and focus"}
+              </span>
+            </label>
+            <Switch
+              id="always"
+              checked={settings.alwaysBlock}
+              disabled={lock.locked && settings.alwaysBlock}
+              onCheckedChange={async (checked) => {
+                const r = await send({
+                  type: "updateSettings",
+                  patch: { alwaysBlock: checked },
+                });
+                if (!r.ok) toast({ title: r.error, tone: "error" });
+              }}
+            />
+          </div>
+        </div>
         <LockNote lock={lock} now={now}>
           {lock.reason === "password" && (
             <button
@@ -205,52 +291,6 @@ function Loaded({ live }: { live: Live }) {
           )}
         </LockNote>
         <BlockThisSite live={live} />
-      </div>
-
-      <div className="flex flex-col divide-y divide-[var(--border)] border-t border-line px-4">
-        <div className="flex items-center justify-between gap-4 py-2.5">
-          <label htmlFor="always" className="min-w-0">
-            <span className="block text-[12.5px] font-medium">
-              Always block my list
-            </span>
-            <span className="block text-[11.5px] text-muted">
-              Off: only during schedules and focus
-            </span>
-          </label>
-          <Switch
-            id="always"
-            checked={settings.alwaysBlock}
-            disabled={lock.locked && settings.alwaysBlock}
-            onCheckedChange={async (checked) => {
-              const r = await send({
-                type: "updateSettings",
-                patch: { alwaysBlock: checked },
-              });
-              if (!r.ok) toast({ title: r.error, tone: "error" });
-            }}
-          />
-        </div>
-        <div className="flex items-center justify-between gap-4 py-2.5">
-          <span className="text-[12.5px] font-medium" id="focus-list-label">
-            During focus
-          </span>
-          <Segmented
-            size="sm"
-            label="List used during focus"
-            value={settings.timer.list}
-            onValueChange={async (list) => {
-              const r = await send({
-                type: "updateSettings",
-                patch: { timer: { list } },
-              });
-              if (!r.ok) toast({ title: r.error, tone: "error" });
-            }}
-            options={[
-              { value: "block", label: "Block list" },
-              { value: "allow", label: "Allow list only" },
-            ]}
-          />
-        </div>
       </div>
 
       <footer className="flex items-center gap-2 border-t border-line px-4 py-2.5 text-[11.5px] text-subtle">
@@ -312,33 +352,51 @@ function BlockThisSite({ live }: { live: Live }) {
     };
   }, [listCount]);
 
-  if (tab === null) return <div className="h-9" />;
+  if (tab === null) return <div className="h-[52px]" />;
   if (!tab.host)
     return (
-      <p className="flex h-9 items-center gap-2 rounded-md border border-dashed border-line px-3 text-[12px] text-subtle">
-        <Globe className="size-3.5 shrink-0" aria-hidden="true" />
+      <p className="flex h-[52px] items-center gap-2.5 rounded-lg border border-dashed border-line px-3 text-[12px] text-subtle">
+        <Globe className="size-4 shrink-0" aria-hidden="true" />
         Open a website to block it from here.
       </p>
     );
   return (
-    <Button
-      className="h-9 w-full justify-start"
-      disabled={tab.listed}
-      data-testid="block-this-site"
-      onClick={async () => {
-        const r = await send<{ host: string; added: number }>({
-          type: "blockActiveTab",
-          windowId,
-        });
-        if (!r.ok) toast({ title: r.error, tone: "error" });
-        else
-          toast({ title: `${r.host} is on your block list`, tone: "success" });
-      }}
-    >
-      <Ban aria-hidden="true" />
-      <span className="min-w-0 truncate">
-        {tab.listed ? `${tab.host} is on your block list` : `Block ${tab.host}`}
-      </span>
-    </Button>
+    <div className="flex h-[52px] items-center gap-2.5 rounded-lg border border-line bg-surface px-2.5">
+      <SiteAvatar host={tab.host} size={30} />
+      <div className="min-w-0 flex-1 leading-tight">
+        <p className="truncate text-[13px] font-medium">{tab.host}</p>
+        <p className="text-[11px] text-muted">
+          {tab.listed ? "On your block list" : "This tab"}
+        </p>
+      </div>
+      {tab.listed ? (
+        <span className="inline-flex items-center gap-1 text-[12px] font-medium text-accent-fg">
+          <Check className="size-3.5" aria-hidden="true" />
+          Blocked
+        </span>
+      ) : (
+        <Button
+          size="sm"
+          variant="danger"
+          data-testid="block-this-site"
+          aria-label={`Block ${tab.host}`}
+          onClick={async () => {
+            const r = await send<{ host: string; added: number }>({
+              type: "blockActiveTab",
+              windowId,
+            });
+            if (!r.ok) toast({ title: r.error, tone: "error" });
+            else
+              toast({
+                title: `${r.host} is on your block list`,
+                tone: "success",
+              });
+          }}
+        >
+          <Ban aria-hidden="true" />
+          Block
+        </Button>
+      )}
+    </div>
   );
 }

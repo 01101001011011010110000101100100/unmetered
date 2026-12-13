@@ -21,7 +21,13 @@ import {
 import { useEffect, useState, type ComponentType } from "react";
 import { formatCountdown } from "../../core/format";
 import { remaining } from "../../core/timer";
-import { FocusMark, LockNote, phaseText, PolicySummary } from "../parts";
+import {
+  FocusMark,
+  LockNote,
+  phaseText,
+  PolicySummary,
+  TimerRing,
+} from "../parts";
 import { send, useLive, useThemeSync, type Live } from "../state";
 import { FrictionSection } from "./Friction";
 import { GeneralSection } from "./General";
@@ -258,18 +264,38 @@ function RelockBar() {
 }
 
 function NavStatus({ live }: { live: Live }) {
-  const active = live.timer.status !== "idle";
+  const { timer, now } = live;
+  const active = timer.status !== "idle";
+  const left = remaining(timer, now);
+  const progress = active && timer.durationMs ? 1 - left / timer.durationMs : 0;
   return (
-    <div className="mt-auto hidden flex-col gap-3 border-t border-line px-4 py-4 md:flex">
+    <div className="mt-auto hidden flex-col gap-2.5 p-3 md:flex">
       {active && (
-        <div className="text-[12px]">
-          <p className="text-muted">{phaseText(live.timer)}</p>
-          <p className="tabular text-[20px] font-semibold">
-            {formatCountdown(remaining(live.timer, live.now))}
-          </p>
+        <div className="flex items-center gap-3 rounded-xl border border-line bg-surface p-2.5">
+          <TimerRing
+            progress={progress}
+            phase={timer.phase}
+            paused={timer.status !== "running"}
+            size={44}
+            stroke={4}
+          >
+            <span />
+          </TimerRing>
+          <div className="min-w-0 leading-tight">
+            <p className="tabular text-[18px] font-semibold">
+              {formatCountdown(left)}
+            </p>
+            <p className="truncate text-[11.5px] text-muted">
+              {phaseText(timer)}
+            </p>
+          </div>
         </div>
       )}
-      <PolicySummary policy={live.policy} now={live.now} />
+      <PolicySummary
+        policy={live.policy}
+        now={now}
+        className="rounded-xl border border-line bg-surface p-2.5"
+      />
     </div>
   );
 }

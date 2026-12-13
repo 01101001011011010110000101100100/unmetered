@@ -13,7 +13,7 @@ import type { LockState } from "../core/lock";
 import { phraseMatches } from "../core/messages";
 import { describeEntry, displayHost, parseWebUrl } from "../core/patterns";
 import { describeSource, type BlockInfo } from "../core/policy";
-import { FocusMark, SourceIcon } from "./parts";
+import { FocusMark, SiteAvatar, SourceIcon } from "./parts";
 import { send, useLive, useThemeSync } from "./state";
 
 interface FrictionView {
@@ -149,14 +149,34 @@ function BlockedCard({
       <Header
         title="Time to focus"
         subtitle={
-          <>
-            <span className="font-semibold text-fg" data-testid="blocked-host">
-              {block.host}
-            </span>{" "}
-            is blocked.
-          </>
+          <span className="inline-flex items-center gap-2 rounded-full border border-line bg-panel py-1 pr-3 pl-1">
+            <SiteAvatar host={block.host} size={22} />
+            <span>
+              <span
+                className="font-semibold text-fg"
+                data-testid="blocked-host"
+              >
+                {block.host}
+              </span>{" "}
+              is blocked
+            </span>
+          </span>
         }
       />
+      {left !== null && left > 0 && (
+        <div className="flex flex-col items-center gap-1">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
+            <Clock className="size-3.5" aria-hidden="true" />
+            Open again in
+          </p>
+          <p
+            className="tabular text-[48px] leading-none font-semibold tracking-tight text-fg"
+            data-testid="blocked-left"
+          >
+            {formatCountdown(left)}
+          </p>
+        </div>
+      )}
       <div className="flex flex-col gap-3 rounded-xl border border-line bg-panel px-4 py-3">
         <p className="text-[13px] text-fg" data-testid="blocked-reason">
           {reason}
@@ -179,20 +199,6 @@ function BlockedCard({
             </li>
           ))}
         </ul>
-        {left !== null && left > 0 && (
-          <p className="flex items-center gap-2 border-t border-line pt-3 text-[13px]">
-            <Clock className="size-4 text-accent-fg" aria-hidden="true" />
-            <span>
-              Open again in{" "}
-              <span
-                className="tabular font-semibold"
-                data-testid="blocked-left"
-              >
-                {formatCountdown(left)}
-              </span>
-            </span>
-          </p>
-        )}
       </div>
 
       {info.showQuote && (
@@ -207,7 +213,6 @@ function BlockedCard({
             variant="primary"
             className="h-9 px-4"
             onClick={() => void goBack()}
-            autoFocus
           >
             <ArrowLeft aria-hidden="true" />
             Go back

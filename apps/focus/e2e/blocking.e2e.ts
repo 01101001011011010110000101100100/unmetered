@@ -141,7 +141,7 @@ test("Block this site in the toolbar popup blocks the open tab", async () => {
     .toBe("games.test");
   const popup = await ext.openPopup(tab);
   const button = popup.getByTestId("block-this-site");
-  await expect(button).toHaveText("Block games.test");
+  await expect(button).toHaveAccessibleName("Block games.test");
   await button.click();
   await expect(tab).toHaveURL(/blocked\.html/);
   await expect(tab.getByTestId("blocked-host")).toHaveText("games.test");

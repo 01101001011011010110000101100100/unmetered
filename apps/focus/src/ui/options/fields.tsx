@@ -1,4 +1,13 @@
 import { cn, Input, useToast } from "@unmetered/ui";
+import {
+  BarChart3,
+  CalendarClock,
+  Gauge,
+  ListChecks,
+  Settings,
+  Timer,
+  type LucideIcon,
+} from "lucide-react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import type { Request } from "../../core/messages";
 import { send } from "../state";
@@ -70,6 +79,15 @@ export function NumberField({
   );
 }
 
+const SECTION_ICONS: Record<string, LucideIcon> = {
+  Lists: ListChecks,
+  Schedules: CalendarClock,
+  "Focus timer": Timer,
+  Friction: Gauge,
+  Stats: BarChart3,
+  Settings: Settings,
+};
+
 export function Section({
   title,
   description,
@@ -82,18 +100,29 @@ export function Section({
   children: ReactNode;
 }) {
   const id = useId();
+  const Icon = SECTION_ICONS[title];
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h2 id={id} className="text-[18px] font-semibold tracking-tight">
-            {title}
-          </h2>
-          {description && (
-            <p className="mt-1 max-w-[620px] text-[13px] text-muted">
-              {description}
-            </p>
+    <section aria-labelledby={id} className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5">
+        <div className="flex min-w-0 items-start gap-3.5">
+          {Icon && (
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent-fg">
+              <Icon className="size-5" aria-hidden="true" />
+            </span>
           )}
+          <div className="min-w-0">
+            <h2
+              id={id}
+              className="text-[20px] leading-tight font-semibold tracking-tight"
+            >
+              {title}
+            </h2>
+            {description && (
+              <p className="mt-1 max-w-[620px] text-[13px] text-muted">
+                {description}
+              </p>
+            )}
+          </div>
         </div>
         {actions && (
           <div className="flex flex-wrap items-center gap-2">{actions}</div>
