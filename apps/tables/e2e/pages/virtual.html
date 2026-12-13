@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Virtualized grid fixture (synthetic)</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 24px; }
+      #viewport { height: 300px; width: 420px; overflow: auto; border: 1px solid #888; position: relative; }
+      [role=row] { display: flex; height: 30px; align-items: center; position: absolute; left: 0; right: 0; }
+      [role=gridcell], [role=columnheader] { flex: 1; padding: 0 8px; }
+      #header { position: sticky; top: 0; background: #eee; z-index: 1; }
+    </style>
+  </head>
+  <body>
+    <h2>Virtual inventory</h2>
+    <div id="viewport">
+      <div role="grid" aria-label="Inventory" aria-rowcount="201" id="grid" style="height: 6030px; position: relative">
+        <div role="row" id="header" aria-rowindex="1" style="position: sticky"><div role="columnheader">SKU</div><div role="columnheader">Qty</div></div>
+      </div>
+    </div>
+    <script>
+      const TOTAL = 200;
+      const grid = document.getElementById("grid");
+      const viewport = document.getElementById("viewport");
+      function render() {
+        for (const row of grid.querySelectorAll("[data-r]")) row.remove();
+        const first = Math.max(0, Math.floor(viewport.scrollTop / 30) - 1);
+        const last = Math.min(TOTAL, first + 12);
+        for (let i = first; i < last; i++) {
+          const row = document.createElement("div");
+          row.setAttribute("role", "row");
+          row.dataset.r = String(i);
+          row.setAttribute("aria-rowindex", String(i + 2));
+          row.style.top = `${30 + i * 30}px`;
+          for (const text of [`SKU-${String(i + 1).padStart(3, "0")}`, String((i * 7) % 50)]) {
+            const cell = document.createElement("div");
+            cell.setAttribute("role", "gridcell");
+            cell.textContent = text;
+            row.append(cell);
+          }
+          grid.append(row);
+        }
+      }
+      viewport.addEventListener("scroll", render);
+      render();
+    </script>
+  </body>
+</html>

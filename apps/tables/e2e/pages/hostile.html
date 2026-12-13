@@ -1,0 +1,78 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Hostile and unusual content (synthetic)</title>
+  </head>
+  <body>
+    <h2>Accounts <span style="display:none">SECRET</span></h2>
+    <table id="hostile">
+      <caption style="display: none">Hidden caption must not be used</caption>
+      <thead>
+        <tr>
+          <th>Name<script>window.__pageScriptRan = true</script></th>
+          <th>Value<style>th{color:red}</style></th>
+          <th>Control</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><img src="data:," alt="" />&lt;img src=x onerror="document.title='pwned'"&gt;</td>
+          <td>=HYPERLINK("http://evil.test","click")</td>
+          <td><input type="password" value="hunter2" /><input value="typed" /></td>
+        </tr>
+        <tr>
+          <td>Right-to-left: שלום עולם</td>
+          <td>Emoji 👩‍👩‍👧 and combining é</td>
+          <td><select><option>one</option><option selected>two</option></select></td>
+        </tr>
+        <tr>
+          <td><span hidden>hidden span</span>visible</td>
+          <td><template>template text</template>after template</td>
+          <td><input type="checkbox" checked /></td>
+        </tr>
+        <tr style="display:none">
+          <td>hidden row</td>
+          <td>x</td>
+          <td>y</td>
+        </tr>
+      </tbody>
+    </table>
+    <div role="grid" aria-label="Virtual grid" aria-rowcount="5000">
+      <div role="row">
+        <div role="columnheader">Id</div>
+        <div role="columnheader">Label</div>
+      </div>
+      <div role="row" aria-rowindex="2">
+        <div role="gridcell">1</div>
+        <div role="gridcell">one</div>
+      </div>
+      <div role="row" aria-rowindex="3">
+        <div role="gridcell">2</div>
+        <div role="gridcell">two</div>
+      </div>
+    </div>
+    <table role="presentation">
+      <tr>
+        <td>Layout</td>
+        <td>cell</td>
+      </tr>
+    </table>
+    <table class="site-navbox">
+      <tr>
+        <td>Home</td>
+        <td>About</td>
+      </tr>
+    </table>
+    <table>
+      <caption class="sr-only">Screen reader caption</caption>
+      <tr>
+        <td>a</td>
+        <td>b</td>
+      </tr>
+    </table>
+    <table aria-labelledby="lbl"><tr><td>1</td><td>2</td></tr></table>
+    <p id="lbl">Labelled by paragraph</p>
+    <table><tr><td>only</td></tr></table>
+    <table style="display:none"><tr><td>invisible table</td></tr></table>
+  </body>
+</html>

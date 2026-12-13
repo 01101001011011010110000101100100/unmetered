@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { toolbarPosition } from "../src/overlay-position";
+import { needsScroll, toolbarPosition } from "../src/overlay-position";
+
+describe("table visibility", () => {
+  const viewport = { left: 0, top: 0, right: 800, bottom: 600 };
+  it("avoids scrolling when a useful part of a tall table is visible", () => {
+    expect(
+      needsScroll({ left: 20, top: -200, right: 700, bottom: 1600 }, viewport),
+    ).toBe(false);
+  });
+  it("scrolls to tables outside the viewport or clipped by a container", () => {
+    expect(
+      needsScroll({ left: 20, top: 800, right: 400, bottom: 1000 }, viewport),
+    ).toBe(true);
+    expect(
+      needsScroll(
+        { left: 20, top: 100, right: 400, bottom: 200 },
+        { left: 0, top: 300, right: 500, bottom: 500 },
+      ),
+    ).toBe(true);
+  });
+});
 
 describe("overlay toolbar placement", () => {
   it("keeps the toolbar within the viewport near the right and bottom edges", () => {

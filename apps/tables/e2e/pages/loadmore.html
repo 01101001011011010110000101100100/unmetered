@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Load more fixture (synthetic)</title>
+    <style>body { font-family: system-ui, sans-serif; margin: 24px; } td, th { border: 1px solid #bbb; padding: 4px 8px; }</style>
+  </head>
+  <body>
+    <h2>Events</h2>
+    <table id="events"><thead><tr><th>Event</th></tr></thead><tbody></tbody></table>
+    <button id="more" type="button">Load more</button>
+    <script>
+      const TOTAL = 35;
+      let shown = 0;
+      const body = document.querySelector("#events tbody");
+      const more = document.getElementById("more");
+      function add() {
+        const end = Math.min(TOTAL, shown + 10);
+        for (; shown < end; shown++) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.textContent = `Event ${shown + 1}`;
+          tr.append(td);
+          body.append(tr);
+        }
+        if (shown >= TOTAL) more.remove();
+      }
+      more.addEventListener("click", () => setTimeout(add, 200));
+      add();
+    </script>
+  </body>
+</html>

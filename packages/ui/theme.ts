@@ -24,3 +24,20 @@ export function saveTheme(
     return false;
   }
 }
+
+/** Applies a preference to the document; "system" follows the OS setting. */
+export function applyTheme(
+  theme: Theme,
+  root: HTMLElement = document.documentElement,
+): void {
+  root.dataset.theme = theme;
+}
+
+/** Effective theme after resolving "system". */
+export function resolvedTheme(theme: Theme): "light" | "dark" {
+  if (theme !== "system") return theme;
+  return typeof matchMedia === "function" &&
+    matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
+}

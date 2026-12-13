@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Paginated fixture (synthetic)</title>
+    <style>body { font-family: system-ui, sans-serif; margin: 24px; } td, th { border: 1px solid #bbb; padding: 4px 8px; }</style>
+  </head>
+  <body>
+    <h2>Orders</h2>
+    <table id="orders">
+      <thead><tr><th>Order</th><th>Amount</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p><button id="prev" type="button">Previous</button> <span id="label"></span> <button id="next" type="button">Next</button></p>
+    <script>
+      const PAGES = Number(new URLSearchParams(location.search).get("pages") || 5);
+      const SIZE = 10;
+      const DELAY = Number(new URLSearchParams(location.search).get("delay") || 300);
+      let page = 0;
+      const body = document.querySelector("#orders tbody");
+      function render() {
+        body.replaceChildren();
+        for (let i = 0; i < SIZE; i++) {
+          const n = page * SIZE + i + 1;
+          const tr = document.createElement("tr");
+          for (const text of [`#${n}`, String(n * 3)]) {
+            const td = document.createElement("td");
+            td.textContent = text;
+            tr.append(td);
+          }
+          body.append(tr);
+        }
+        document.getElementById("label").textContent = `Page ${page + 1} of ${PAGES}`;
+        document.getElementById("next").disabled = !STUCK && page >= PAGES - 1;
+        document.getElementById("prev").disabled = page === 0;
+      }
+      const STUCK = new URLSearchParams(location.search).has("stuck");
+      window.__nextClicks = 0;
+      document.getElementById("next").addEventListener("click", () => {
+        window.__nextClicks++;
+        if (STUCK) { body.replaceChildren(); setTimeout(render, DELAY); return; }
+        if (page >= PAGES - 1) return;
+        body.replaceChildren();
+        setTimeout(() => { page++; render(); }, DELAY);
+      });
+      document.getElementById("prev").addEventListener("click", () => { if (page > 0) { page--; render(); } });
+      render();
+    </script>
+  </body>
+</html>

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { parseHTML } from "linkedom";
 import { describe, expect, it } from "vitest";
-import { detectTables, extractTable } from "../src/extraction";
+import { detectTables, extractTable } from "../src/core/extraction";
 
 function fixture(name: string): Document {
   return parseHTML(
@@ -29,7 +29,8 @@ describe("table extraction", () => {
   it("flattens spans, isolates nested tables, and handles empty and duplicate headers", async () => {
     const tables = detectTables(fixture("complex"));
     const outer = await extractTable(tables[0]);
-    expect(outer.headers).toEqual(["Name / Name", "Score / A", "Score / B"]);
+    // A row-spanning header is not repeated ("Name", not "Name / Name").
+    expect(outer.headers).toEqual(["Name", "Score / A", "Score / B"]);
     expect(outer.rows).toEqual([
       ["X", "1after", "2"],
       ["X", "3", "3"],

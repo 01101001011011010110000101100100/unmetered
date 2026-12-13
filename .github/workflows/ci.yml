@@ -22,3 +22,28 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm --filter @unmetered/tables zip
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: checks
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      # Chromium's new headless mode loads unpacked extensions. Benchmarks
+      # are run on demand, not in CI.
+      - run: pnpm --filter @unmetered/tables e2e -- --grep-invert "benchmark|100k-row"
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: apps/tables/e2e/.results
+          retention-days: 7
