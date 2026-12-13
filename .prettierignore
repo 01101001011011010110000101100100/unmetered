@@ -9,3 +9,4 @@ README.md
 apps/tables/tests/fixtures/*.html
 apps/tables/e2e/pages/*.html
 apps/tables/e2e/.results/**
+apps/pdf/e2e/.results/**
