@@ -22,6 +22,7 @@ jobs:
       - run: pnpm test
       - run: pnpm build
       - run: pnpm --filter @unmetered/tables zip
+      - run: pnpm --filter @unmetered/inspect zip
 
   e2e:
     runs-on: ubuntu-latest
@@ -41,9 +42,12 @@ jobs:
       # Chromium's new headless mode loads unpacked extensions. Benchmarks
       # are run on demand, not in CI.
       - run: pnpm --filter @unmetered/tables e2e -- --grep-invert "benchmark|100k-row"
+      - run: pnpm --filter @unmetered/inspect e2e
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: e2e-results
-          path: apps/tables/e2e/.results
+          path: |
+            apps/tables/e2e/.results
+            apps/inspect/e2e/.results
           retention-days: 7

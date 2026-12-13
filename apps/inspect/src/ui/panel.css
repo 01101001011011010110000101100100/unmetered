@@ -1,0 +1,260 @@
+/* Styles for the in-page panel. Loaded as a string and adopted into a closed
+   shadow root, so nothing here leaks into (or is affected by) the page. */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "../../../../packages/ui/styles.css";
+
+@source "../../../../packages/ui";
+@source "./";
+
+/* dark: follows the panel theme setting, not only the OS preference. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Design tokens (packages/design-tokens) scoped to the panel root, because
+   :root does not reach into a shadow tree. Light base, dark override. */
+.um {
+  color-scheme: light;
+  --font-sans:
+    "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
+  --font-mono:
+    ui-monospace, "SFMono-Regular", "Cascadia Mono", "Segoe UI Mono", Consolas,
+    monospace;
+  --bg: #f7f8fa;
+  --panel: #fbfbfc;
+  --surface: #ffffff;
+  --elevated: #eef1f4;
+  --hover: #eef1f4;
+  --active: #e4e8ed;
+  --border: #e3e7ec;
+  --border-strong: #cfd5dd;
+  --control-border: #8a94a3;
+  --text: #171a20;
+  --muted: #535b68;
+  --subtle: #6b7380;
+  --accent: #a3e635;
+  --accent-hover: #bef264;
+  --on-accent: #101217;
+  --accent-text: #3f6212;
+  --accent-soft: rgba(132, 204, 22, 0.16);
+  --ring: #4d7c0f;
+  --danger: #b91c1c;
+  --danger-soft: rgba(220, 38, 38, 0.1);
+  --warning: #92400e;
+  --warning-soft: rgba(217, 119, 6, 0.12);
+  --shadow-sm: 0 1px 2px rgba(16, 18, 23, 0.06);
+  --shadow-pop:
+    0 12px 32px -8px rgba(16, 18, 23, 0.18), 0 2px 6px rgba(16, 18, 23, 0.08);
+  --panel-shadow:
+    0 24px 60px -12px rgba(16, 18, 23, 0.28), 0 2px 8px rgba(16, 18, 23, 0.1);
+  --checker: #e4e8ed;
+
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text);
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+  text-align: left;
+  letter-spacing: normal;
+  direction: ltr;
+}
+
+.um[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #101217;
+  --panel: #14171d;
+  --surface: #1c2028;
+  --elevated: #252a34;
+  --hover: #20242c;
+  --active: #2a303a;
+  --border: #252a33;
+  --border-strong: #343a45;
+  --control-border: #6b7380;
+  --text: #f4f4f5;
+  --muted: #a1a1aa;
+  --subtle: #8b8f98;
+  --accent-text: #a3e635;
+  --accent-soft: rgba(163, 230, 53, 0.14);
+  --ring: #a3e635;
+  --danger: #fca5a5;
+  --danger-soft: rgba(248, 113, 113, 0.12);
+  --warning: #fcd34d;
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-pop:
+    0 16px 40px -8px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+  --panel-shadow:
+    0 24px 60px -12px rgba(0, 0, 0, 0.7), 0 2px 10px rgba(0, 0, 0, 0.45);
+  --checker: #2a303a;
+}
+
+.um :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.um * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+.um button {
+  cursor: pointer;
+}
+.um button:disabled {
+  cursor: default;
+}
+
+/* Transparent-friendly preview background for swatches and assets. */
+.checker {
+  background-color: var(--surface);
+  background-image:
+    linear-gradient(45deg, var(--checker) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--checker) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--checker) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--checker) 75%);
+  background-size: 12px 12px;
+  background-position:
+    0 0,
+    0 6px,
+    6px -6px,
+    -6px 0;
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  tab-size: 2;
+}
+
+/* ---- Page overlay (always the same in both themes) ---------------------- */
+[hidden] {
+  display: none !important;
+}
+.ov-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+}
+.ov-glass {
+  position: fixed;
+  inset: 0;
+  cursor: crosshair;
+  background: transparent;
+  touch-action: none;
+}
+.ov-layer div {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+}
+.ov-group {
+  inset: 0;
+}
+.ov-margin {
+  border-style: solid;
+  border-color: rgba(246, 178, 107, 0.4);
+}
+.ov-border {
+  border-style: solid;
+  border-color: rgba(255, 214, 102, 0.55);
+}
+.ov-padding {
+  border-style: solid;
+  border-color: rgba(147, 196, 125, 0.5);
+}
+.ov-content {
+  background: rgba(111, 168, 220, 0.4);
+}
+.ov-outline {
+  outline: 1px solid rgba(163, 230, 53, 0.95);
+}
+.ov-tip {
+  display: flex !important;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #101217;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  font:
+    500 11.5px/1.2 ui-monospace,
+    "Cascadia Mono",
+    Consolas,
+    monospace;
+  white-space: nowrap;
+  max-width: 70vw;
+  overflow: hidden;
+}
+.ov-tip[hidden] {
+  display: none !important;
+}
+.ov-tip-name {
+  color: #a3e635;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ov-tip-size {
+  color: #c4c7cc;
+}
+.ov-selected {
+  outline: 2px solid #a3e635;
+  outline-offset: -1px;
+  background: rgba(163, 230, 53, 0.07);
+}
+.ov-selected-tag,
+.ov-locate-tag,
+.ov-line-tag {
+  padding: 3px 6px;
+  border-radius: 4px;
+  font:
+    600 11px/1.2 ui-monospace,
+    "Cascadia Mono",
+    Consolas,
+    monospace;
+  white-space: nowrap;
+}
+.ov-selected-tag {
+  background: #a3e635;
+  color: #101217;
+}
+.ov-locate {
+  border: 2px dashed #f472b6;
+  border-radius: 4px;
+  box-shadow: 0 0 0 9999px rgba(16, 18, 23, 0.18);
+}
+.ov-locate-tag {
+  background: #f472b6;
+  color: #101217;
+}
+.ov-guides {
+  inset: 0;
+}
+.ov-line-h {
+  border-top: 1px solid #f43f5e;
+}
+.ov-line-v {
+  border-left: 1px solid #f43f5e;
+}
+.ov-line-tag {
+  background: #f43f5e;
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .um *,
+  .um *::before,
+  .um *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

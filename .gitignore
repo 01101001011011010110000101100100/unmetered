@@ -7,5 +7,6 @@ coverage/
 **/docs/
 README.local.md
 apps/tables/e2e/.results/
+apps/inspect/e2e/.results/
 test-results/
 playwright-report/
