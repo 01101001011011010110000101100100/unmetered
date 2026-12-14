@@ -45,7 +45,7 @@ No accounts · no uploads · no daily limits · no tracking.
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="site/assets/pdf.svg" width="72" height="72" align="left" alt="" />
+      <img src="apps/pdf/public/icon/128.png" width="72" height="72" align="left" alt="" />
       <h3>Unmetered PDF</h3>
       <p>A full PDF toolkit in a browser tab: merge, organize, split, compress, images ↔ PDF, edit and sign, fill forms, watermark, page numbers, metadata, and a viewer with search.</p>
       <p><sub><b>Permissions</b> none</sub><br />

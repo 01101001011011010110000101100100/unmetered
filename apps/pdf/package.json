@@ -10,7 +10,7 @@
     "zip": "wxt zip",
     "typecheck": "wxt prepare && tsc --noEmit",
     "e2e": "playwright test",
-    "icons": "node scripts/render-icons.mjs",
+    "icons": "python -I ../../scripts/icons.py",
     "postinstall": "wxt prepare"
   },
   "dependencies": {
