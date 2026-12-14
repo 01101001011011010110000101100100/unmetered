@@ -1,4 +1,4 @@
-import { cn } from "@unmetered/ui";
+import { cn, ProductMark } from "@unmetered/ui";
 import {
   CalendarClock,
   Lock,
@@ -17,48 +17,9 @@ import {
 } from "../core/policy";
 import type { Phase, TimerState } from "../core/timer";
 
-/** Unmetered mark (lime U on a dark tile) with the Focus shield, as in the toolbar icon. */
-export function FocusMark({
-  size = 28,
-  className,
-}: {
-  size?: number;
-  className?: string;
-}) {
-  return (
-    <svg
-      viewBox="0 0 32 32"
-      width={size}
-      height={size}
-      aria-hidden="true"
-      className={cn("shrink-0", className)}
-    >
-      <rect width="32" height="32" rx="8" fill="#101217" />
-      <rect
-        x="0.5"
-        y="0.5"
-        width="31"
-        height="31"
-        rx="7.5"
-        fill="none"
-        stroke="#ffffff"
-        strokeOpacity="0.08"
-      />
-      <path
-        d="M8 7v9.5c0 5.2 3 8.5 8 8.5s8-3.3 8-8.5V7h-4.2v9.6c0 2.9-1.2 4.4-3.8 4.4s-3.8-1.5-3.8-4.4V7H8Z"
-        fill="#A3E635"
-      />
-      <path
-        d="M16 8.3l2.9 1.1v2.5c0 1.9-1.2 3.3-2.9 3.9-1.7-.6-2.9-2-2.9-3.9V9.4Z M16 10.6v2.1"
-        fill="none"
-        stroke="#A3E635"
-        strokeOpacity="0.65"
-        strokeWidth="1.1"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+/** Focus product mark (vector copy of the toolbar icon). */
+export function FocusMark(props: { size?: number; className?: string }) {
+  return <ProductMark product="focus" {...props} />;
 }
 
 /** Circular progress ring around the countdown. */

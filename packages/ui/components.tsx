@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { Logo } from "./primitives";
+import { Logo } from "./marks";
 import { Segmented } from "./controls";
 
 export * from "./primitives";
@@ -8,6 +8,7 @@ export * from "./overlays";
 export * from "./controls";
 export * from "./toast";
 export * from "./resize";
+export * from "./marks";
 
 export function ProductHeader({
   name,
