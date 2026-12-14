@@ -134,5 +134,5 @@ Actions**.
 
 ## License
 
-The license and copyright holder have not been chosen yet. Until a `LICENSE`
-file is added, the code is not licensed for reuse.
+[MIT](LICENSE) © 2026 Unmetered Labs. Bundled third-party code keeps its own
+license; see each app's `release/THIRD_PARTY_LICENSES.md`.
