@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>
+      Bike share stations, November 2026 · Riverton Open Data (fictional demo
+      site)
+    </title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          400 15px/1.5 "Segoe UI",
+          system-ui,
+          sans-serif;
+        color: #1c2433;
+        background: #f4f6fa;
+      }
+      .top {
+        background: #12305c;
+        color: #fff;
+      }
+      .top .wrap {
+        display: flex;
+        align-items: center;
+        gap: 32px;
+        height: 60px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        font-size: 17px;
+      }
+      .brand i {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: linear-gradient(135deg, #4fb3ff, #2a6fdb);
+        display: inline-block;
+      }
+      .top nav {
+        display: flex;
+        gap: 22px;
+        font-size: 14px;
+        color: #c5d4ec;
+      }
+      .top nav span:first-child {
+        color: #fff;
+      }
+      .wrap {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 0 40px;
+      }
+      .crumbs {
+        font-size: 13px;
+        color: #5b677f;
+        margin: 26px 0 6px;
+        color: #5b677f;
+      }
+      h1 {
+        font-size: 30px;
+        line-height: 1.2;
+        margin: 0 0 8px;
+        letter-spacing: -0.4px;
+      }
+      .meta {
+        display: flex;
+        gap: 18px;
+        font-size: 13px;
+        color: #5b677f;
+        margin-bottom: 22px;
+      }
+      .meta b {
+        color: #1c2433;
+        font-weight: 600;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 300px;
+        gap: 24px;
+        align-items: start;
+      }
+      .card {
+        background: #fff;
+        border: 1px solid #dfe4ee;
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 1px 2px rgba(18, 48, 92, 0.05);
+      }
+      .card h2 {
+        font-size: 15px;
+        margin: 0;
+        padding: 14px 18px;
+        border-bottom: 1px solid #e8ecf3;
+        display: flex;
+        justify-content: space-between;
+      }
+      .h2row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid #e8ecf3;
+        padding-right: 18px;
+      }
+      .h2row h2 {
+        border: 0;
+      }
+      .h2row small {
+        font-weight: 400;
+        color: #6b768c;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14px;
+      }
+      th {
+        text-align: left;
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: #5b677f;
+        background: #f7f9fc;
+        padding: 10px 14px;
+        border-bottom: 1px solid #e3e8f0;
+        font-weight: 600;
+      }
+      td {
+        padding: 9px 14px;
+        border-bottom: 1px solid #eef1f6;
+      }
+      tr:nth-child(even) td {
+        background: #fbfcfe;
+      }
+      .n {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      th.n {
+        text-align: right;
+      }
+      .id {
+        color: #6b768c;
+        font-family: Consolas, monospace;
+        font-size: 13px;
+      }
+      .up {
+        color: #127a44;
+      }
+      .down {
+        color: #b42318;
+      }
+      .tag {
+        font-size: 12px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #eef2f8;
+        color: #3a4660;
+      }
+      .t-waterfront {
+        background: #e3f1fd;
+        color: #0b5394;
+      }
+      .t-central {
+        background: #fdf0e1;
+        color: #8a4b08;
+      }
+      .t-oldtown {
+        background: #f3e8fd;
+        color: #5b2a91;
+      }
+      .t-campus {
+        background: #e4f6ec;
+        color: #146c3b;
+      }
+      .t-northside {
+        background: #fde7ec;
+        color: #9d1940;
+      }
+      .t-eastgate {
+        background: #eceff4;
+        color: #3a4660;
+      }
+      .side p {
+        font-size: 13px;
+        color: #5b677f;
+        padding: 0 18px;
+      }
+      .dl {
+        display: block;
+        margin: 0 18px 18px;
+        text-align: center;
+        padding: 9px;
+        border-radius: 10px;
+        background: #eef2f8;
+        color: #8a94a8;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="top">
+      <div class="wrap">
+        <span class="brand"><i></i>Riverton Open Data</span>
+        <nav>
+          <span>Datasets</span><span>Maps</span><span>Developers</span
+          ><span>About</span>
+        </nav>
+      </div>
+    </div>
+    <div class="wrap">
+      <div class="crumbs">Datasets › Transport › Bike share</div>
+      <h1>Bike share stations, November 2026</h1>
+      <div class="meta">
+        <span>Updated <b>Dec 2, 2026</b></span
+        ><span>Rows <b>20</b></span
+        ><span>Source <b>Riverton Transit (sample data)</b></span>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <div class="h2row">
+            <h2>Station activity</h2>
+            <small>Sorted by trips</small>
+          </div>
+          <table id="stations">
+            <thead>
+              <tr>
+                <th>Station ID</th>
+                <th>Station</th>
+                <th>District</th>
+                <th class="n">Docks</th>
+                <th class="n">Trips</th>
+                <th class="n">Avg. min</th>
+                <th class="n">vs Oct</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="id">RV-101</td>
+                <td>Harbor Square</td>
+                <td><span class="tag t-waterfront">Waterfront</span></td>
+                <td class="n">23</td>
+                <td class="n">9,564</td>
+                <td class="n">11.3</td>
+                <td class="n up">+8.9%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-115</td>
+                <td>Union Station</td>
+                <td><span class="tag t-central">Central</span></td>
+                <td class="n">15</td>
+                <td class="n">9,252</td>
+                <td class="n">16.6</td>
+                <td class="n down">−7.0%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-108</td>
+                <td>Mill Street</td>
+                <td><span class="tag t-oldtown">Old Town</span></td>
+                <td class="n">15</td>
+                <td class="n">8,527</td>
+                <td class="n">17.0</td>
+                <td class="n up">+1.5%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-199</td>
+                <td>Stadium Gate</td>
+                <td><span class="tag t-eastgate">Eastgate</span></td>
+                <td class="n">35</td>
+                <td class="n">8,188</td>
+                <td class="n">12.7</td>
+                <td class="n up">+6.9%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-136</td>
+                <td>Elm & 4th</td>
+                <td><span class="tag t-northside">Northside</span></td>
+                <td class="n">19</td>
+                <td class="n">6,966</td>
+                <td class="n">18.4</td>
+                <td class="n up">+16.6%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-213</td>
+                <td>Canal Bridge</td>
+                <td><span class="tag t-oldtown">Old Town</span></td>
+                <td class="n">23</td>
+                <td class="n">6,788</td>
+                <td class="n">23.7</td>
+                <td class="n down">−4.9%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-143</td>
+                <td>Market Hall</td>
+                <td><span class="tag t-oldtown">Old Town</span></td>
+                <td class="n">31</td>
+                <td class="n">6,596</td>
+                <td class="n">15.0</td>
+                <td class="n up">+17.4%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-234</td>
+                <td>Hospital West</td>
+                <td><span class="tag t-central">Central</span></td>
+                <td class="n">31</td>
+                <td class="n">6,494</td>
+                <td class="n">20.8</td>
+                <td class="n up">+13.3%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-150</td>
+                <td>University East</td>
+                <td><span class="tag t-campus">Campus</span></td>
+                <td class="n">15</td>
+                <td class="n">6,360</td>
+                <td class="n">21.9</td>
+                <td class="n down">−0.5%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-157</td>
+                <td>Science Quarter</td>
+                <td><span class="tag t-campus">Campus</span></td>
+                <td class="n">19</td>
+                <td class="n">6,229</td>
+                <td class="n">10.8</td>
+                <td class="n up">+0.0%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-206</td>
+                <td>Eastgate Mall</td>
+                <td><span class="tag t-eastgate">Eastgate</span></td>
+                <td class="n">31</td>
+                <td class="n">5,855</td>
+                <td class="n">22.1</td>
+                <td class="n up">+11.0%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-185</td>
+                <td>Tannery Lane</td>
+                <td><span class="tag t-oldtown">Old Town</span></td>
+                <td class="n">31</td>
+                <td class="n">5,302</td>
+                <td class="n">20.7</td>
+                <td class="n up">+4.1%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-227</td>
+                <td>Lakeshore</td>
+                <td><span class="tag t-waterfront">Waterfront</span></td>
+                <td class="n">27</td>
+                <td class="n">5,254</td>
+                <td class="n">9.6</td>
+                <td class="n up">+9.4%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-122</td>
+                <td>Riverside Park</td>
+                <td><span class="tag t-waterfront">Waterfront</span></td>
+                <td class="n">27</td>
+                <td class="n">5,225</td>
+                <td class="n">10.0</td>
+                <td class="n down">−5.6%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-171</td>
+                <td>City Hall</td>
+                <td><span class="tag t-central">Central</span></td>
+                <td class="n">19</td>
+                <td class="n">4,850</td>
+                <td class="n">10.5</td>
+                <td class="n up">+10.5%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-192</td>
+                <td>Observatory Hill</td>
+                <td><span class="tag t-northside">Northside</span></td>
+                <td class="n">27</td>
+                <td class="n">4,762</td>
+                <td class="n">13.5</td>
+                <td class="n up">+12.7%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-164</td>
+                <td>Ferry Terminal</td>
+                <td><span class="tag t-waterfront">Waterfront</span></td>
+                <td class="n">35</td>
+                <td class="n">3,280</td>
+                <td class="n">10.5</td>
+                <td class="n up">+6.9%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-220</td>
+                <td>Botanic Garden</td>
+                <td><span class="tag t-campus">Campus</span></td>
+                <td class="n">27</td>
+                <td class="n">3,151</td>
+                <td class="n">20.4</td>
+                <td class="n down">−4.0%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-178</td>
+                <td>Greenway North</td>
+                <td><span class="tag t-northside">Northside</span></td>
+                <td class="n">31</td>
+                <td class="n">2,288</td>
+                <td class="n">18.3</td>
+                <td class="n up">+4.9%</td>
+              </tr>
+              <tr>
+                <td class="id">RV-129</td>
+                <td>Library Plaza</td>
+                <td><span class="tag t-central">Central</span></td>
+                <td class="n">27</td>
+                <td class="n">2,284</td>
+                <td class="n">21.4</td>
+                <td class="n down">−4.8%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="side">
+          <div class="card">
+            <h2>Trips by district</h2>
+            <table id="districts">
+              <thead>
+                <tr>
+                  <th>District</th>
+                  <th class="n">Stations</th>
+                  <th class="n">Trips</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Old Town</td>
+                  <td class="n">4</td>
+                  <td class="n">27,213</td>
+                </tr>
+                <tr>
+                  <td>Waterfront</td>
+                  <td class="n">4</td>
+                  <td class="n">23,323</td>
+                </tr>
+                <tr>
+                  <td>Central</td>
+                  <td class="n">4</td>
+                  <td class="n">22,880</td>
+                </tr>
+                <tr>
+                  <td>Campus</td>
+                  <td class="n">3</td>
+                  <td class="n">15,740</td>
+                </tr>
+                <tr>
+                  <td>Eastgate</td>
+                  <td class="n">2</td>
+                  <td class="n">14,043</td>
+                </tr>
+                <tr>
+                  <td>Northside</td>
+                  <td class="n">3</td>
+                  <td class="n">14,016</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>Download is not offered for this dataset.</p>
+            <span class="dl">Export unavailable</span>
+          </div>
+        </div>
+      </div>
+      <div style="height: 60px"></div>
+    </div>
+  </body>
+</html>
