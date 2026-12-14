@@ -284,6 +284,7 @@
         border-radius: 999px;
         font-weight: 600;
         font-size: 15px;
+        white-space: nowrap;
         text-decoration: none;
         border: 1px solid transparent;
         cursor: pointer;
@@ -2362,7 +2363,7 @@
           var(--surface);
         border: 1px solid var(--line-2);
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
         gap: 40px;
         align-items: center;
       }
@@ -2384,6 +2385,10 @@
         border-radius: 14px;
         background: color-mix(in srgb, var(--bg) 55%, transparent);
         border: 1px solid var(--line);
+      }
+      .step > div {
+        min-width: 0;
+        overflow-wrap: anywhere;
       }
       .step::before {
         content: counter(step);
@@ -2505,7 +2510,7 @@
         .hero .wrap,
         .product,
         .install {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
         }
         .product.flip .product-copy {
           order: 0;

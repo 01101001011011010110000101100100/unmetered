@@ -1,0 +1,63 @@
+# Builds every extension, packs the Chrome zips and attaches them to a
+# GitHub release.
+#   Tag push (v*):    checks, build, zip, then a release named after the tag.
+#   Manual dispatch:  same build, zips kept as a workflow artifact only
+#                     (no release is created).
+# Store submission stays a manual, owner-approved step.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm --filter "./apps/*" zip
+
+      - name: Collect zips and checksums
+        run: |
+          mkdir -p dist
+          cp apps/*/.output/*-chrome.zip dist/
+          cd dist
+          sha256sum *.zip > SHA256SUMS.txt
+          ls -l
+          cat SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: extensions-${{ github.ref_name }}
+          path: dist/
+          retention-days: 30
+
+      - name: Create GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/*
+          --title "$GITHUB_REF_NAME"
+          --generate-notes
+          --verify-tag
