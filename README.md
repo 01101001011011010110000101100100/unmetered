@@ -1,74 +1,120 @@
+<div align="center">
+
+<img src="site/assets/mark.svg" width="88" height="88" alt="Unmetered Labs" />
+
 # Unmetered Labs
 
-**Good software. No strings attached.**
+### Good software. No strings attached.
 
-Unmetered Labs builds free, open-source browser extensions that do the things
-usually locked behind a "Pro" plan, entirely on your device. No accounts, no
-uploads, no daily limits, no tracking. Donations may come later; features will
-never depend on them.
+Free, open-source browser extensions that do the "Pro" thing, entirely on
+your device.<br />
+No accounts · no uploads · no daily limits · no tracking.
 
-Landing page: [`site/`](site/index.html), published with GitHub Pages.
+[![CI](https://github.com/01101001011011010110000101100100/unmetered/actions/workflows/ci.yml/badge.svg)](https://github.com/01101001011011010110000101100100/unmetered/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/01101001011011010110000101100100/unmetered?color=a3e635&labelColor=101217)](https://github.com/01101001011011010110000101100100/unmetered/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-a3e635?labelColor=101217)](LICENSE)
+![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-a3e635?labelColor=101217)
+
+[**Website**](https://01101001011011010110000101100100.github.io/unmetered/) ·
+[**Download**](https://github.com/01101001011011010110000101100100/unmetered/releases/latest) ·
+[**Privacy**](#privacy) ·
+[**Build from source**](#build-from-source)
+
+</div>
+
+---
 
 ## The extensions
 
-| | Extension | What it does | Chrome permissions |
-| --- | --- | --- | --- |
-| <img src="site/assets/tables.svg" width="32" alt="" /> | [**Unmetered Tables**](apps/tables/README.md) | Finds tables on the page you're viewing, lets you clean them up (sort, filter, dedupe, find and replace, undo), captures tables that span several pages, and exports CSV, TSV, Excel, JSON or Markdown. | `activeTab`, `scripting`, `storage` |
-| <img src="site/assets/inspect.svg" width="32" alt="" /> | [**Unmetered Inspect**](apps/inspect/README.md) | Inspects any page's design: box model, matched CSS, copy as CSS/Tailwind/React, full color palette and typography with exports, asset downloads and ZIP, and a WCAG contrast audit. Opens with <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>. | `activeTab`, `scripting`, `storage`, `downloads` |
-| <img src="site/assets/pdf.svg" width="32" alt="" /> | [**Unmetered PDF**](apps/pdf/README.md) | A full PDF toolkit in a browser tab: merge, organize, split, compress, images ↔ PDF, edit and sign, fill forms, watermark, page numbers, metadata, and a viewer with search. | none |
-| <img src="site/assets/focus.svg" width="32" alt="" /> | [**Unmetered Focus**](apps/focus/README.md) | Blocks distracting sites (domains, paths, keywords) with unlimited block and allow lists, named schedules, a Pomodoro focus timer, a calm blocked page, unblock friction, locks and an optional password, plus local stats. Start or stop focus with <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>. | `declarativeNetRequest`, `webNavigation`, `storage`, `alarms`, `notifications`, `offscreen` |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="apps/tables/public/icon/128.png" width="72" height="72" align="left" alt="" />
+      <h3>Unmetered Tables</h3>
+      <p>Finds tables on the page you're viewing and lets you clean them up: sort, filter, dedupe, find and replace, undo. Captures tables that span several pages and exports CSV, TSV, Excel, JSON or Markdown.</p>
+      <p><sub><b>Permissions</b> <code>activeTab</code> <code>scripting</code> <code>storage</code></sub><br />
+      <a href="apps/tables/README.md">Read more →</a></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="apps/inspect/public/icon/128.png" width="72" height="72" align="left" alt="" />
+      <h3>Unmetered Inspect</h3>
+      <p>Inspects any page's design: box model, matched CSS, copy as CSS/Tailwind/React, full color palette and typography with exports, asset downloads and ZIP, and a WCAG contrast audit. Opens with <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>.</p>
+      <p><sub><b>Permissions</b> <code>activeTab</code> <code>scripting</code> <code>storage</code> <code>downloads</code></sub><br />
+      <a href="apps/inspect/README.md">Read more →</a></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="site/assets/pdf.svg" width="72" height="72" align="left" alt="" />
+      <h3>Unmetered PDF</h3>
+      <p>A full PDF toolkit in a browser tab: merge, organize, split, compress, images ↔ PDF, edit and sign, fill forms, watermark, page numbers, metadata, and a viewer with search.</p>
+      <p><sub><b>Permissions</b> none</sub><br />
+      <a href="apps/pdf/README.md">Read more →</a></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="apps/focus/public/icon/128.png" width="72" height="72" align="left" alt="" />
+      <h3>Unmetered Focus</h3>
+      <p>Blocks distracting sites by domain, path or keyword with unlimited lists, named schedules, a Pomodoro timer, a calm blocked page, unblock friction, locks and an optional password, plus local stats. Toggle with <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>.</p>
+      <p><sub><b>Permissions</b> <code>declarativeNetRequest</code> <code>webNavigation</code> <code>storage</code> <code>alarms</code> <code>notifications</code> <code>offscreen</code></sub><br />
+      <a href="apps/focus/README.md">Read more →</a></p>
+    </td>
+  </tr>
+</table>
 
-All four are at version **1.0.0**. They are feature-complete and tested
-automatically, and are awaiting manual testing in Chrome before they go to the
-Chrome Web Store. None is published yet.
+> [!NOTE]
+> All four are at version **1.0.0**: feature-complete and tested
+> automatically, awaiting manual testing in Chrome before Chrome Web Store
+> submission. Until then, install them from a release zip or from source.
+
+## Install
+
+**From a release (quickest)**
+
+1. Download the zip for the extension you want from the
+   [latest release](https://github.com/01101001011011010110000101100100/unmetered/releases/latest)
+   and unzip it. `SHA256SUMS.txt` lists the checksums.
+2. Open `chrome://extensions` and turn on **Developer mode** (top right).
+3. Click **Load unpacked** and choose the unzipped folder.
+4. Pin it from the puzzle-piece menu and click its toolbar button.
+
+Chrome 121 or newer is required.
 
 ## Privacy
 
-- Your data is processed in the browser. There is no backend, no account and no
-  analytics, ads or affiliate code.
-- Tables and Inspect read a page **only after you click** their toolbar button
-  (`activeTab`). Neither has blanket access to all websites.
-- PDF has no permissions at all, and its page blocks every network request.
-- Focus blocks sites with Chrome's built-in rule engine (`declarativeNetRequest`)
-  and uses `webNavigation` only to show its blocked page; it has no host access,
-  reads no page content and makes no network requests. Its lists, schedules and
-  stats never leave the device.
-- All code is bundled with the extension: no CDN scripts, `eval` or code
-  downloaded later.
+| | |
+| --- | --- |
+| 🖥️ **On-device** | Your data is processed in the browser. No backend, no account, no analytics, ads or affiliate code. |
+| 👆 **Only when asked** | Tables and Inspect read a page **only after you click** their toolbar button (`activeTab`). Neither has blanket access to all websites. |
+| 🔒 **No permissions** | PDF requests no permissions at all, and its page blocks every network request. |
+| 🚫 **Built-in blocking** | Focus blocks sites with Chrome's own rule engine (`declarativeNetRequest`) and uses `webNavigation` only to show its blocked page. No host access, no page content, no network requests; lists, schedules and stats never leave the device. |
+| 📦 **All code bundled** | No CDN scripts, no `eval`, no code downloaded later. |
 
-Each extension's privacy policy: [Tables](apps/tables/release/PRIVACY.md) ·
-[Inspect](apps/inspect/release/PRIVACY.md) · [PDF](apps/pdf/release/PRIVACY.md) · [Focus](apps/focus/release/PRIVACY.md).
+Privacy policies: [Tables](apps/tables/release/PRIVACY.md) ·
+[Inspect](apps/inspect/release/PRIVACY.md) ·
+[PDF](apps/pdf/release/PRIVACY.md) · [Focus](apps/focus/release/PRIVACY.md).
 The same policies are published as web pages in [`site/privacy/`](site/privacy/)
-(`<pages-url>/privacy/tables.html`, `inspect.html`, `pdf.html`, `focus.html`); use those URLs
-as the privacy policy link in each Chrome Web Store listing. Keep the Markdown
-and HTML versions in step when either changes.
+(`<pages-url>/privacy/tables.html`, `inspect.html`, `pdf.html`, `focus.html`);
+use those URLs as the privacy policy link in each Chrome Web Store listing.
+Keep the Markdown and HTML versions in step when either changes.
 
-## Try them from source
+## Build from source
 
 You need [Node.js 24.20.0](https://nodejs.org/) and
 [pnpm 11.25.0](https://pnpm.io/installation) (`corepack enable` sets up the
 right pnpm from `package.json`).
 
 ```sh
-git clone <this repository> unmetered
+git clone https://github.com/01101001011011010110000101100100/unmetered.git
 cd unmetered
 pnpm install --frozen-lockfile
 pnpm build
 ```
 
-Then load an extension in Chrome:
+Then **Load unpacked** one of `apps/tables`, `apps/inspect`, `apps/pdf` or
+`apps/focus` + `/.output/chrome-mv3`.
 
-1. Open `chrome://extensions` and turn on **Developer mode** (top right).
-2. Click **Load unpacked** and choose one of:
-   - `apps/tables/.output/chrome-mv3`
-   - `apps/inspect/.output/chrome-mv3`
-   - `apps/pdf/.output/chrome-mv3`
-   - `apps/focus/.output/chrome-mv3`
-3. Pin it from the puzzle-piece menu and click its toolbar button.
-
-Chrome 121 or newer is required.
-
-## Development
+<details>
+<summary><b>Development commands</b></summary>
 
 ```sh
 pnpm lint              # ESLint
@@ -87,14 +133,21 @@ The end-to-end tests need a build and Playwright's Chromium, installed once with
 `pnpm format:check` reports line-ending differences only; `pnpm exec prettier
 --check --end-of-line auto .` checks formatting regardless of line endings.
 
-### Stack
+</details>
 
-pnpm workspace · [WXT](https://wxt.dev) (Manifest V3) · React 19 ·
-TypeScript (strict) · Tailwind CSS 4 · Radix primitives · Vitest · Playwright.
-Dependency versions are pinned and locked; third-party licenses are listed in
-each app's `release/THIRD_PARTY_LICENSES.md`.
+<details>
+<summary><b>Icons</b></summary>
 
-### Layout
+Each app's icon artwork lives in `apps/<app>/assets/icon.png` (512 px,
+transparent). `python -I scripts/icons.py` regenerates the toolbar and store
+sizes in `public/icon/` and the landing-page WebP from it; pass
+`<app>=<image>` to import new artwork. It needs Pillow and is a maintainer
+tool only, not part of any bundle.
+
+</details>
+
+<details>
+<summary><b>Repository layout</b></summary>
 
 ```
 apps/
@@ -110,11 +163,20 @@ apps/
 packages/
   ui/              Shared React components and theme helpers
   design-tokens/   Shared colors, spacing and type tokens
+scripts/           Maintainer tools (icon generation)
 site/              Landing page (static, deployed to GitHub Pages)
-.github/workflows/ CI (checks, builds, E2E) and Pages deploy
+.github/workflows/ CI, Pages deploy, and tagged releases
 ```
 
-### Engineering rules
+</details>
+
+<details>
+<summary><b>Stack and engineering rules</b></summary>
+
+pnpm workspace · [WXT](https://wxt.dev) (Manifest V3) · React 19 ·
+TypeScript (strict) · Tailwind CSS 4 · Radix primitives · Vitest · Playwright.
+Dependency versions are pinned and locked; third-party licenses are listed in
+each app's `release/THIRD_PARTY_LICENSES.md`.
 
 - One clear purpose per extension, with the narrowest permissions it can work
   with, each justified.
@@ -124,13 +186,21 @@ site/              Landing page (static, deployed to GitHub Pages)
   with tests for empty, malformed, huge and hostile input.
 - Explain real limits in the UI instead of failing silently.
 
-## Landing page
+</details>
+
+<details>
+<summary><b>Landing page and releases</b></summary>
 
 `site/index.html` is a single static page with no build step and no
 third-party requests. Preview it with `python -m http.server -d site`.
 `.github/workflows/pages.yml` publishes `site/` on every push to `master` that
-changes it. Enable it once under **Settings → Pages → Source: GitHub
-Actions**.
+changes it (enable once under **Settings → Pages → Source: GitHub Actions**).
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`: checks, builds, zips
+every extension and attaches the zips plus `SHA256SUMS.txt` to a GitHub
+release.
+
+</details>
 
 ## License
 
