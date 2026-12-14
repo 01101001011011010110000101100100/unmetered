@@ -1,4 +1,4 @@
-import { Badge, Button, useToast } from "@unmetered/ui";
+import { Badge, Button, SupportPrompt, useToast } from "@unmetered/ui";
 import { Clock, FileText, Image as ImageIcon, Lock, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatBytes, plural } from "../core/format";
@@ -193,6 +193,7 @@ export function Home() {
             cap and no file-size paywall.
           </p>
         </div>
+        <SupportPrompt product="Unmetered PDF" />
         <DropZone
           title="Drop PDFs or images here"
           hint="Or choose files. PDFs open for every tool; images go to Images to PDF."

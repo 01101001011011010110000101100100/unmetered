@@ -1,3 +1,4 @@
+import { recordSuccessfulUse } from "@unmetered/ui/support-state";
 import { sanitizeFileName } from "../../core/naming";
 
 /** Saves bytes through a normal download (no permission needed). */
@@ -12,6 +13,8 @@ export function downloadBytes(bytes: Uint8Array, name: string, type: string) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  // A finished file counts toward the one-time support prompt.
+  void recordSuccessfulUse();
 }
 
 export const MIME = {

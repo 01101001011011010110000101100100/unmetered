@@ -12,6 +12,7 @@ import {
   ResizeHandle,
   Spinner,
   Tip,
+  SupportButton,
   cn,
   useToast,
 } from "@unmetered/ui";
@@ -181,6 +182,7 @@ export function Sidebar({
         <span className="flex-1 truncate text-[13.5px] font-semibold">
           Unmetered Tables
         </span>
+        <SupportButton />
         <Tip label="Settings">
           <Button
             variant="ghost"

@@ -4,6 +4,7 @@
  * calls reconcile(), which is idempotent (same state → same rules, badge and
  * alarm; no update when nothing changed).
  */
+import { recordSuccessfulUse } from "@unmetered/ui/support-state";
 import { PRESETS } from "../core/content";
 import { compileRules, sameRules } from "../core/dnr";
 import { badgeText, formatLeft } from "../core/format";
@@ -98,6 +99,10 @@ async function commitTimer(
   const ended = step.events.filter(
     (e) => e.type === "phaseEnded" && !e.skipped,
   );
+  // Each finished focus round counts toward the one-time support prompt.
+  for (const event of ended)
+    if (event.type === "phaseEnded" && event.phase === "focus")
+      await recordSuccessfulUse();
   const last = ended.at(-1);
   const plan = snapshot.timer.plan;
   if (!last || !plan || now - last.at > 5 * 60_000) return;
@@ -251,6 +256,8 @@ export async function redirectIfBlocked(
   } catch {
     return false; // the tab closed
   }
+  // A distraction that was actually blocked counts toward the support prompt.
+  if (count && !repeat) void recordSuccessfulUse();
   if (count && !repeat && snapshot.settings.recordStats)
     await serial(async () => {
       const fresh = await readSnapshot(Date.now());

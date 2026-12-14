@@ -7,7 +7,8 @@
   "exports": {
     ".": "./components.tsx",
     "./styles.css": "./styles.css",
-    "./theme": "./theme.ts"
+    "./theme": "./theme.ts",
+    "./support-state": "./support-state.ts"
   },
   "peerDependencies": {
     "react": "^19.1.1"

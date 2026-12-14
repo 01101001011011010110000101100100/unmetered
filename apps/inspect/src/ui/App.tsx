@@ -1,4 +1,12 @@
-import { Button, cn, Kbd, Progress, ResizeHandle } from "@unmetered/ui";
+import {
+  Button,
+  cn,
+  Kbd,
+  Progress,
+  recordSuccessfulUse,
+  ResizeHandle,
+  SupportButton,
+} from "@unmetered/ui";
 import {
   CircleAlert,
   CircleCheck,
@@ -100,6 +108,12 @@ function Panel({ side }: { side: "left" | "right" }) {
     mainRef.current?.scrollTo({ top: 0 });
   }, [tab]);
 
+  // Each time the inspector opens on a page counts as one use toward the
+  // one-time support prompt (shown on a later open, never mid-session).
+  useEffect(() => {
+    void recordSuccessfulUse();
+  }, []);
+
   return (
     <aside
       aria-label="Unmetered Inspect"
@@ -161,6 +175,7 @@ function Panel({ side }: { side: "left" | "right" }) {
         >
           <Pipette aria-hidden="true" />
         </IconButton>
+        <SupportButton />
         <IconButton
           label="Settings"
           onClick={() =>
