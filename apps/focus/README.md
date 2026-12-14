@@ -5,7 +5,7 @@ schedule, with a Pomodoro-style focus timer. Unlimited block and allow lists,
 schedules, locks, a password and stats are all free, and nothing leaves your
 device.
 
-Version 1.0.0 is built and tested automatically. It is awaiting manual Chrome
+Version 1.0.1 is built and tested automatically. It is awaiting manual Chrome
 verification and owner sign-off and has not been published.
 
 ## Use
@@ -46,7 +46,7 @@ From the repository root (Node 24.20.0, pnpm 11.25.0):
 pnpm install --frozen-lockfile
 pnpm --filter @unmetered/focus dev      # WXT dev build
 pnpm --filter @unmetered/focus build    # .output/chrome-mv3
-pnpm --filter @unmetered/focus zip      # .output/unmeteredfocus-1.0.0-chrome.zip
+pnpm --filter @unmetered/focus zip      # .output/unmeteredfocus-1.0.1-chrome.zip
 pnpm --filter @unmetered/focus e2e      # needs a build and Playwright Chromium
 pnpm --filter @unmetered/focus icons    # re-render public/icon/*.png from assets/icon.svg
 ```

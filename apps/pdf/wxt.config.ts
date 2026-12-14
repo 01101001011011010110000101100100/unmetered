@@ -54,7 +54,7 @@ export default defineConfig({
     name: "Unmetered PDF",
     description:
       "Merge, split, organize, compress, convert, sign and edit PDFs. No limits, no uploads, no account. Processed on your device.",
-    version: "1.0.0",
+    version: "1.0.1",
     minimum_chrome_version: "121",
     // No permissions: the toolbar button opens an extension page, files come
     // from the user's file picker or drag and drop, and results are saved

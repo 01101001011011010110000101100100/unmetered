@@ -21,7 +21,7 @@ export default defineConfig({
     name: "Unmetered Focus",
     description:
       "Block distracting sites, set schedules and run a focus timer. No limits, no account, no tracking. Everything stays on your device.",
-    version: "1.0.0",
+    version: "1.0.1",
     // 30,000 dynamic rules (Chrome 121) and runtime.getContexts (116).
     minimum_chrome_version: "121",
     // storage: settings and local stats. alarms: timer, schedules and

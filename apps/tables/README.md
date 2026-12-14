@@ -72,7 +72,7 @@ press Save. See [release/PRIVACY.md](release/PRIVACY.md).
 ```sh
 pnpm --filter @unmetered/tables dev        # Chrome with hot reload
 pnpm --filter @unmetered/tables build      # .output/chrome-mv3
-pnpm --filter @unmetered/tables zip        # .output/unmeteredtables-1.0.0-chrome.zip
+pnpm --filter @unmetered/tables zip        # .output/unmeteredtables-1.0.1-chrome.zip
 pnpm --filter @unmetered/tables e2e        # Playwright with the built extension
 pnpm --filter @unmetered/tables icons      # re-render public/icon from assets/icon.svg
 ```

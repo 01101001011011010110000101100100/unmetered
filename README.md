@@ -62,7 +62,7 @@ No accounts · no uploads · no daily limits · no tracking.
 </table>
 
 > [!NOTE]
-> All four are at version **1.0.0**: feature-complete and tested
+> All four are at version **1.0.1**: feature-complete and tested
 > automatically, awaiting manual testing in Chrome before Chrome Web Store
 > submission. Until then, install them from a release zip or from source.
 

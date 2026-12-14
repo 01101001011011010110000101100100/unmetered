@@ -5,7 +5,7 @@ device: merge, organize, split, compress, convert to and from images, edit and
 sign, fill forms, watermark, page numbers, metadata, and a viewer with search.
 No uploads, no account, no limits beyond your browser's memory.
 
-Version 1.0.0 is built and tested automatically. It is awaiting manual Chrome
+Version 1.0.1 is built and tested automatically. It is awaiting manual Chrome
 verification and owner sign-off and has not been published.
 
 ## Use
@@ -21,7 +21,7 @@ From the repository root (Node 24.20.0, pnpm 11.25.0):
 pnpm install --frozen-lockfile
 pnpm --filter @unmetered/pdf dev      # WXT dev build
 pnpm --filter @unmetered/pdf build    # .output/chrome-mv3
-pnpm --filter @unmetered/pdf zip      # .output/unmeteredpdf-1.0.0-chrome.zip
+pnpm --filter @unmetered/pdf zip      # .output/unmeteredpdf-1.0.1-chrome.zip
 pnpm --filter @unmetered/pdf e2e      # needs a build and Playwright Chromium
 pnpm --filter @unmetered/pdf icons    # re-render public/icon/*.png from assets/icon.svg
 ```

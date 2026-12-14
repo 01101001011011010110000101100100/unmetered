@@ -20,7 +20,7 @@ export default defineConfig({
     name: "Unmetered Inspect",
     description:
       "Inspect CSS, colors, typography, assets and contrast on any page. Every feature free, processed on your device.",
-    version: "1.0.0",
+    version: "1.0.1",
     // Element.checkVisibility options, EyeDropper and CSS nesting APIs.
     minimum_chrome_version: "121",
     // activeTab + scripting: inject the inspector only after a click on the

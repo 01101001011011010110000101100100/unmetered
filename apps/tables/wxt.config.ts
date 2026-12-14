@@ -22,7 +22,7 @@ export default defineConfig({
     name: "Unmetered Tables",
     description:
       "Find tables on web pages, clean them up and export CSV, Excel, JSON or Markdown. Processed on your device.",
-    version: "1.0.0",
+    version: "1.0.1",
     // CompressionStream("deflate-raw"), Element.checkVisibility options and
     // other APIs used here are available from Chrome 121.
     minimum_chrome_version: "121",
