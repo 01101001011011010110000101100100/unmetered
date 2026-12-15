@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from "react";
 import { cn } from "./primitives";
 
-export type Product = "tables" | "inspect" | "pdf" | "focus";
+export type Product = "tables" | "inspect" | "pdf" | "focus" | "transcribe";
 
 const WHITE = "#eef0f3";
 const LIME = "#a3e635";
@@ -125,6 +125,13 @@ const GLYPHS: Record<Product, ReactNode> = {
       />
       <circle cx="16" cy="16" r="2.4" fill={LIME} />
     </>
+  ),
+  // Sound wave with the loudest bar highlighted.
+  transcribe: (
+    <g strokeWidth="2.2" strokeLinecap="round">
+      <path d="M8 14.2v3.6M12 11v10M20 11v10M24 14.2v3.6" stroke={WHITE} />
+      <path d="M16 7.6v16.8" stroke={LIME} />
+    </g>
   ),
 };
 

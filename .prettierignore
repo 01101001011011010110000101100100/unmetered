@@ -15,3 +15,8 @@ apps/inspect/e2e/pages/*.html
 apps/inspect/e2e/.results/**
 spikes/**/target/**
 spikes/**/.results/**
+target/**
+apps/transcribe/dist/**
+apps/transcribe/src-tauri/gen/**
+apps/transcribe/e2e/.results/**
+spikes/**/gen/**

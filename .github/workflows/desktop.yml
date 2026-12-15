@@ -1,0 +1,61 @@
+# Checks, builds and tests the Windows desktop apps. Separate from the
+# extension CI: it needs Rust and Windows and runs only for desktop changes.
+# The installer is an unsigned test build, kept as a workflow artifact only.
+name: Desktop
+
+on:
+  push:
+    paths: &paths
+      - "apps/transcribe/**"
+      - "crates/**"
+      - "packages/**"
+      - "Cargo.*"
+      - "clippy.toml"
+      - "rust-toolchain.toml"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/desktop.yml"
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # rustup on the runner installs the version in rust-toolchain.toml.
+      - run: cargo fmt --all --check
+      # Tauri reads the built page while compiling.
+      - run: pnpm --filter @unmetered/transcribe build
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: pnpm --filter @unmetered/transcribe e2e:build
+      - run: pnpm --filter @unmetered/transcribe e2e
+      - run: pnpm --filter @unmetered/transcribe desktop:build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unmetered-transcribe-unsigned-test-installer
+          path: target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 7
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-e2e-results
+          path: apps/transcribe/e2e/.results
+          retention-days: 7

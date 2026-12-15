@@ -1,0 +1,19 @@
+# Desktop applications. Browser extensions do not use Cargo.
+[workspace]
+members = ["crates/desktop-core", "apps/transcribe/src-tauri"]
+exclude = ["spikes"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+publish = false
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+
+[profile.release]
+lto = "thin"
+strip = true
