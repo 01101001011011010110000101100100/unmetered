@@ -1,0 +1,6 @@
+{
+  "identifier": "none",
+  "description": "The overlay has no native access",
+  "windows": ["overlay"],
+  "permissions": []
+}

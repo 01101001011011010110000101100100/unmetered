@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "trn01-overlay",
+  "version": "0.0.0",
+  "identifier": "com.unmeteredlabs.trn01",
+  "bundle": { "active": false, "icon": ["icons/icon.ico"] },
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "security": {
+      "csp": "default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    }
+  }
+}

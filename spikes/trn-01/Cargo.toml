@@ -1,0 +1,6 @@
+[workspace]
+members = ["engine", "overlay"]
+resolver = "3"
+
+[profile.release]
+lto = "thin"

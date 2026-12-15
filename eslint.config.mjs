@@ -9,6 +9,8 @@ export default tseslint.config(
       "**/.output/**",
       "**/node_modules/**",
       "coverage/**",
+      "spikes/**/target/**",
+      "spikes/**/.results/**",
     ],
   },
   js.configs.recommended,
