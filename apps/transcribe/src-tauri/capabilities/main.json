@@ -14,6 +14,7 @@
     "allow-cancel-download",
     "allow-delete-model",
     "allow-get-jobs",
+    "allow-search-jobs",
     "allow-pick-files",
     "allow-set-options",
     "allow-get-microphones",

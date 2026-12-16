@@ -61,9 +61,12 @@ test("a file is transcribed, corrected, exported and deleted", async () => {
   await page.getByLabel("Spoken language").selectOption("en");
   await page.getByRole("button", { name: "Add files" }).click();
   await expect(row(page).getByText("English")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Today" })).toContainText(
+    "Hello and welcome. This is a test.",
+  );
   await shot(page, "files-done");
 
-  await row(page).getByRole("button", { name: "Open" }).click();
+  await row(page).getByRole("button", { name: "Team talk.mp3" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await page.getByRole("button", { name: "Hello and welcome." }).click();
   const editor = page.getByRole("textbox");
@@ -93,7 +96,7 @@ test("a file is transcribed, corrected, exported and deleted", async () => {
   // Transcripts stay after a restart, until they are deleted.
   await running?.close();
   page = await open();
-  await row(page).getByRole("button", { name: "Open" }).click();
+  await row(page).getByRole("button", { name: "Team talk.mp3" }).click();
   await expect(page.getByText("Good morning.")).toBeVisible();
   await page.getByRole("button", { name: "All files" }).click();
   await row(page).getByRole("button", { name: "Delete" }).click();
@@ -118,7 +121,7 @@ test("text appears while working, and cancelling can be undone", async () => {
     "50",
   );
   await shot(page, "files-running");
-  await row(page).getByRole("button", { name: "Open" }).click();
+  await row(page).getByRole("button", { name: "Team talk.mp3" }).click();
   await expect(page.getByText("First words.")).toBeVisible();
   await page.getByRole("button", { name: "All files" }).click();
   await row(page).getByRole("button", { name: "Cancel" }).click();
@@ -126,7 +129,9 @@ test("text appears while working, and cancelling can be undone", async () => {
 
   writeFileSync(media(), TALK);
   await row(page).getByRole("button", { name: "Try again" }).click();
-  await expect(row(page).getByRole("button", { name: "Open" })).toBeVisible();
+  await expect(
+    row(page).getByRole("button", { name: "Team talk.mp3" }),
+  ).toBeVisible();
   await expect(row(page).getByText("Fast")).toBeVisible();
 });
 
@@ -142,4 +147,67 @@ test("a file that cannot be used is explained", async () => {
   });
   await shot(page, "files-narrow");
   expect(overflow).toBe(0);
+});
+
+/** Finished transcripts, as saved by the app. */
+function save(id: number, name: string, text: string, media?: string) {
+  mkdirSync(path.join(data.dir, "transcripts"), { recursive: true });
+  writeFileSync(
+    path.join(data.dir, "transcripts", `${id}.json`),
+    JSON.stringify({
+      version: 1,
+      id,
+      name,
+      tier: "fast",
+      language: "en",
+      durationMs: 60000,
+      gpu: null,
+      media,
+      segments: [{ startMs: 0, endMs: 60000, text: ` ${text}` }],
+    }),
+  );
+}
+
+test("files are grouped by day and found by their text", async () => {
+  const now = new Date();
+  // Noon, so that no time zone or clock change moves it to another day.
+  const noon = (daysAgo: number) =>
+    new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() - daysAgo,
+      12,
+    ).getTime();
+  const long = "We talked about many other things first. ".repeat(6);
+  save(noon(0), "Interview.mp3", `${long}Then came the Budget for May.`);
+  save(noon(0) + 1, "Lecture.mp4", "Plants turn light into sugar.");
+  save(noon(1), "Budget meeting.m4a", "Welcome, everyone.");
+  save(noon(1) + 1, "Voice note.wav", "Call the garage about the car.");
+  save(noon(400), "Old talk.mp3", "Good evening.");
+  const page = await open();
+  const group = (name: string) => page.getByRole("region", { name });
+  await expect(group("Today").getByRole("listitem")).toHaveCount(2);
+  await expect(group("Yesterday").getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByRole("heading", { level: 2 }).last()).toContainText(
+    String(new Date(noon(400)).getFullYear()),
+  );
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await shot(page, `files-days-${colorScheme}`);
+  }
+
+  const search = page.getByRole("searchbox", { name: "Search names and text" });
+  await search.fill("budget");
+  await expect(page.getByRole("listitem")).toHaveCount(2);
+  await expect(page.locator("mark")).toHaveText(["Budget", "Budget"]);
+  await shot(page, "files-search");
+  await search.fill("nothing like it");
+  await expect(page.getByText("Nothing found.")).toBeVisible();
+  await search.press("Escape");
+  await expect(page.getByRole("listitem")).toHaveCount(5);
+
+  // Saved before the app kept the place of the sound.
+  await page.getByRole("button", { name: "Old talk.mp3" }).click();
+  await expect(page.getByText("To listen here, add the file")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Player" })).toHaveCount(0);
 });

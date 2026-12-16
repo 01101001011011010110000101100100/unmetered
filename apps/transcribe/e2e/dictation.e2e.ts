@@ -212,7 +212,7 @@ test("the chosen microphone is kept, and never silently replaced", async () => {
     JSON.stringify({ ...saved(), microphone: "unplugged" }),
   );
   const again = await open();
-  await again.getByRole("button", { name: "Record" }).click();
+  await again.getByRole("button", { name: "Record", exact: true }).click();
   await expect(again.getByRole("alert")).toContainText("is not connected");
   await again.getByRole("button", { name: "Settings" }).click();
   const chosen = again.getByLabel("Record and dictate with");
@@ -245,9 +245,9 @@ test("supporting is optional and asked for only once", async () => {
   );
   await page.getByRole("button", { name: "Transcribe" }).click();
   await expect(prompt).toHaveCount(0);
-  await page.getByRole("button", { name: "Record" }).click();
+  await page.getByRole("button", { name: "Record", exact: true }).click();
   await page.getByRole("button", { name: "Stop and transcribe" }).click();
-  await page.getByRole("button", { name: "Open" }).click();
+  await page.getByRole("button", { name: /^Recording 20/ }).click();
   await page.getByRole("button", { name: "Save as" }).click();
   await page.getByRole("menuitem", { name: "Plain text (TXT)" }).click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
@@ -258,6 +258,6 @@ test("supporting is optional and asked for only once", async () => {
   await page.screenshot({ path: `${SHOTS}/support-prompt.png` });
   await prompt.getByRole("button", { name: "Don't show this again" }).click();
   await page.reload();
-  await page.getByRole("button", { name: "Record" }).waitFor();
+  await page.getByRole("button", { name: "Record", exact: true }).waitFor();
   await expect(prompt).toHaveCount(0);
 });

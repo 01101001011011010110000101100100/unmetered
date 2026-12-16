@@ -25,6 +25,10 @@ const VERSION: u32 = 1;
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_JOBS_WAITING: usize = 200;
 const MAX_EDIT_CHARS: usize = 5000;
+/// About two lines in the list.
+const PREVIEW_CHARS: usize = 160;
+/// How much is shown before the words that were searched for.
+const BEFORE_MATCH_CHARS: usize = 40;
 
 /// How to transcribe the files being added.
 #[derive(Clone, Debug)]
@@ -67,11 +71,26 @@ pub struct Job {
     pub fell_back: bool,
     /// An explanation for the user.
     pub message: Option<String>,
+    /// The app knows where the sound is, though it may have been moved.
+    pub sound: bool,
+    /// The first words.
+    pub preview: String,
+}
+
+/// A row whose name or text contains what was searched for.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Match {
+    pub id: u64,
+    /// The text around the first match, or the first words when only the name
+    /// matches.
+    pub excerpt: String,
 }
 
 struct Entry {
     job: Job,
     segments: Vec<Segment>,
+    /// Where the sound is. `None` for transcripts saved before this was kept.
+    media: Option<PathBuf>,
     /// `None` for transcripts loaded from disk, which cannot be run again.
     source: Option<Source>,
 }
@@ -79,6 +98,21 @@ struct Entry {
 struct Source {
     path: PathBuf,
     options: Options,
+}
+
+impl Entry {
+    fn text(&self) -> String {
+        self.segments.iter().map(|s| s.text.as_str()).collect()
+    }
+
+    fn row(&self) -> Job {
+        let start = self.segments.iter().flat_map(|s| s.text.chars());
+        Job {
+            sound: self.media.is_some(),
+            preview: excerpt(start, PREVIEW_CHARS),
+            ..self.job.clone()
+        }
+    }
 }
 
 /// A finished transcript on disk.
@@ -92,6 +126,9 @@ struct Saved {
     language: Option<String>,
     duration_ms: Option<u64>,
     gpu: Option<String>,
+    /// For listening later. Not used for recordings, which have their own place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    media: Option<PathBuf>,
     segments: Vec<Segment>,
 }
 
@@ -150,7 +187,36 @@ impl Jobs {
     }
 
     pub fn list(&self) -> Vec<Job> {
-        self.lock().entries.iter().map(|e| e.job.clone()).collect()
+        self.lock().entries.iter().map(Entry::row).collect()
+    }
+
+    /// Looks for `words` in names and texts, ignoring case. Newest first.
+    pub fn search(&self, words: &str) -> Vec<Match> {
+        let words = words.trim().to_lowercase();
+        if words.is_empty() {
+            return Vec::new();
+        }
+        let state = self.lock();
+        let find = |e: &Entry| {
+            let text = e.text();
+            let lower = text.to_lowercase();
+            let excerpt = match lower.find(&words) {
+                Some(at) => {
+                    // Counted in characters, as their size can depend on case.
+                    let before = lower[..at].chars().count();
+                    around(&text, before)
+                }
+                None if e.job.name.to_lowercase().contains(&words) => {
+                    excerpt(text.chars(), PREVIEW_CHARS)
+                }
+                None => return None,
+            };
+            Some(Match {
+                id: e.job.id,
+                excerpt,
+            })
+        };
+        state.entries.iter().filter_map(find).collect()
     }
 
     pub fn segments(&self, id: u64) -> Result<Vec<Segment>, String> {
@@ -219,6 +285,11 @@ impl Jobs {
         } else {
             Err("This file was not recorded here.".into())
         }
+    }
+
+    /// The sound of any row, for listening. It may have been moved.
+    pub fn sound(&self, id: u64) -> Option<PathBuf> {
+        self.lock().find(id).ok()?.media.clone()
     }
 
     pub fn cancel(&self, id: u64) -> Result<(), String> {
@@ -465,6 +536,7 @@ impl Jobs {
             language: job.language.clone(),
             duration_ms: job.duration_ms,
             gpu: job.gpu.clone(),
+            media: entry.media.clone().filter(|_| !job.recorded),
             segments: entry.segments.clone(),
         };
         write_atomic(&self.file(job.id), &serde_json::to_vec(&saved)?)
@@ -497,13 +569,45 @@ fn waiting_entry(id: u64, name: String, path: PathBuf, options: &Options) -> Ent
             gpu: None,
             fell_back: false,
             message: None,
+            sound: true,
+            preview: String::new(),
         },
         segments: Vec::new(),
+        media: Some(path.clone()),
         source: Some(Source {
             path,
             options: options.clone(),
         }),
     }
+}
+
+/// The first `length` characters on one line.
+fn excerpt(text: impl Iterator<Item = char>, length: usize) -> String {
+    let mut text = text.skip_while(|c| c.is_whitespace());
+    let mut start: String = text.by_ref().take(length).collect();
+    if text.next().is_some() {
+        // Not in the middle of a word, unless the language has no spaces.
+        let word = start.rfind(char::is_whitespace).unwrap_or(0);
+        if word > start.len() / 2 {
+            start.truncate(word);
+        }
+        start.truncate(start.trim_end().len());
+        start.push('…');
+    }
+    start
+}
+
+/// The text around the character at `at`, beginning with a whole word.
+fn around(text: &str, at: usize) -> String {
+    let from = at.saturating_sub(BEFORE_MATCH_CHARS);
+    if from == 0 {
+        return excerpt(text.chars(), PREVIEW_CHARS);
+    }
+    let before = text.chars().skip(from).take(at - from);
+    // Languages without spaces are cut between any two characters.
+    let word = before.clone().position(char::is_whitespace).unwrap_or(0);
+    let rest = text.chars().skip(from + word);
+    format!("…{}", excerpt(rest, PREVIEW_CHARS))
 }
 
 /// The local time at which the recording began. Also a valid file name.
@@ -603,6 +707,7 @@ fn recover(dir: &Path, entries: &mut Vec<Entry>) {
         let Some(id) = id else { continue };
         if let Some(entry) = entries.iter_mut().find(|e| e.job.id == id) {
             entry.job.recorded = true;
+            entry.media = Some(path);
             continue;
         }
         let length = match repair(&path) {
@@ -647,8 +752,11 @@ fn load_one(path: &Path) -> Option<Entry> {
             gpu: saved.gpu,
             fell_back: false,
             message: None,
+            sound: false, // set by `row`
+            preview: String::new(),
         },
         segments: saved.segments,
+        media: saved.media,
         source: None,
     })
 }
@@ -746,6 +854,32 @@ pub(crate) mod tests {
     const HELLO: &str = "say 0 1000  Hello\nsay 1000 2000  world.\nlanguage en\ndone\n";
 
     #[test]
+    fn names_and_texts_are_searched() {
+        let setup = Setup::new();
+        let jobs = setup.open();
+        let long = format!(
+            "say 0 1000 {} Größe\nsay 1000 2000  matters.{}\ndone\n",
+            " word".repeat(50),
+            " end".repeat(90)
+        );
+        let talk = run_one(&jobs, setup.file("Über uns.mp3", HELLO), false);
+        let other = run_one(&jobs, setup.file("other.mp3", &long), false);
+        let ids = |words: &str| jobs.search(words).iter().map(|m| m.id).collect::<Vec<_>>();
+        assert_eq!(ids("O W"), [talk.id]); // across sections
+        assert_eq!(ids("über"), [talk.id]);
+        assert_eq!(ids("wor"), [other.id, talk.id]);
+        assert!(ids(" ").is_empty() && ids("missing").is_empty());
+        let found = jobs.search("GRÖSSE MATTERS");
+        assert!(found.is_empty()); // ß has no simple lower case pair
+        let excerpt = &jobs.search("größe matters")[0].excerpt;
+        assert!(
+            excerpt.starts_with("…word") && excerpt.ends_with('…'),
+            "{excerpt}"
+        );
+        assert!(excerpt.contains("Größe matters."));
+    }
+
+    #[test]
     fn a_transcript_is_kept_edited_and_removed() {
         let setup = Setup::new();
         let jobs = setup.open();
@@ -755,6 +889,9 @@ pub(crate) mod tests {
         assert_eq!(job.duration_ms, Some(2000));
         assert_eq!(jobs.segments(job.id).unwrap()[0].text, " Hello");
         assert_eq!(jobs.title(job.id).unwrap(), "talk");
+        assert_eq!(job.preview, "Hello world.");
+        assert_eq!(setup.open().sound(job.id), jobs.sound(job.id));
+        assert!(job.sound && jobs.sound(job.id).unwrap().is_file());
 
         jobs.edit(job.id, 0, "  Good\nmorning ").unwrap();
         assert!(jobs.edit(job.id, 2, "x").is_err());

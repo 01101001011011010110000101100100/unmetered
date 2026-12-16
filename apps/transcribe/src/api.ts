@@ -1,5 +1,5 @@
 /** Typed access to the Rust commands. The only file that talks to Tauri. */
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { ThemeValue } from "@unmetered/ui";
 
@@ -85,6 +85,16 @@ export interface Job {
   /** The graphics card failed, so the processor took over. */
   fellBack: boolean;
   message: string | null;
+  /** The app knows where the sound is, though it may have been moved. */
+  sound: boolean;
+  /** The first words. */
+  preview: string;
+}
+
+/** A row whose name or text contains what was searched for. */
+export interface Match {
+  id: number;
+  excerpt: string;
 }
 
 export interface Jobs {
@@ -189,6 +199,11 @@ export const onDictation = (handler: (view: DictationView) => void) =>
   listen<DictationView>("dictation", (event) => handler(event.payload));
 export const closeOverlay = () => invoke<void>("close_overlay");
 export const getJobs = () => invoke<Jobs>("get_jobs");
+/** Looks in names and texts. */
+export const searchJobs = (words: string) =>
+  invoke<Match[]>("search_jobs", { words });
+/** For an `audio` element. The app looks up the file, so no path is needed. */
+export const soundUrl = (id: number) => convertFileSrc(String(id), "sound");
 /** Opens the system's file dialog. */
 export const pickFiles = () => invoke<Jobs>("pick_files");
 export const cancelJob = (id: number) => invoke<Jobs>("cancel_job", { id });

@@ -15,7 +15,7 @@ use tauri_plugin_dialog::{DialogExt, FilePath};
 use unmetered_transcribe_core::{
     Segment,
     export::{Format, export},
-    jobs::{Job, Options},
+    jobs::{Job, Match, Options},
     models::Tier,
 };
 
@@ -120,6 +120,12 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
 #[tauri::command(async)]
 pub fn get_jobs(state: State<'_, AppState>) -> JobList {
     list(&state)
+}
+
+/// The rows whose name or text contains `words`.
+#[tauri::command(async)]
+pub fn search_jobs(state: State<'_, AppState>, words: String) -> Vec<Match> {
+    state.jobs.search(&words)
 }
 
 /// Opens the system's file dialog. Adds nothing when it is closed.

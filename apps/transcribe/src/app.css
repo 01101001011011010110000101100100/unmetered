@@ -38,3 +38,8 @@ body,
 #root {
   height: 100%;
 }
+
+/* Messages appear above the player instead of covering it. */
+body:has([data-player]) .fixed[aria-live] {
+  bottom: 68px;
+}

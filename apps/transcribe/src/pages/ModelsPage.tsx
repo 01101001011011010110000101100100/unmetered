@@ -8,13 +8,7 @@ import {
   useToast,
 } from "@unmetered/ui";
 import { CircleAlert, Download, Trash2 } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   cancelDownload,
   deleteModel,
@@ -106,6 +100,8 @@ export function ModelsPage() {
                 model={model}
                 state={models}
                 recommended={hardware?.recommended === model.tier}
+                // Built-in graphics are closer to the processor.
+                graphics={hardware?.recommended === "accurate"}
                 onDownload={() => run(downloadModel(model.tier))}
                 onCancel={() => run(cancelDownload())}
                 onDelete={() => setDeleting(model.tier)}
@@ -117,6 +113,9 @@ export function ModelsPage() {
             {models.freeBytes !== null && ` ${size(models.freeBytes)} free.`}
           </p>
           <p className="text-[12px] text-subtle">
+            {hardware?.recommended === "accurate"
+              ? "Times are for a graphics card. "
+              : "Times are for a processor. "}
             Speed and mistakes were measured with clear English speech on one PC
             (Ryzen 5 5600G, Radeon RX 7600). Yours will differ. Expect more
             mistakes with noise, accents and other languages.
@@ -153,38 +152,25 @@ export function ModelsPage() {
 
 function ThisPc({ hardware }: { hardware: Hardware }) {
   const { cpu, threads, memoryBytes, gpus, vulkan } = hardware;
+  const graphics = gpus.map((g) =>
+    // Built-in graphics share the PC's memory.
+    g.dedicatedBytes >= 2 ** 30
+      ? `${g.name} (${memory(g.dedicatedBytes)})`
+      : g.name,
+  );
+  const parts = [
+    cpu && `${cpu} (${threads} threads)`,
+    memoryBytes > 0 && `${memory(memoryBytes)} memory`,
+    ...(graphics.length ? graphics : ["no graphics card found"]),
+  ];
   return (
-    <section
-      aria-labelledby="this-pc"
-      className="rounded-lg border border-line bg-panel px-4 py-3"
-    >
-      <h2 id="this-pc" className="text-[13px] font-semibold">
-        This PC
-      </h2>
-      <dl className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-[12.5px]">
-        <Fact name="Processor">
-          {cpu || "Unknown"} ({threads} threads)
-        </Fact>
-        <Fact name="Memory">
-          {memoryBytes ? memory(memoryBytes) : "Unknown"}
-        </Fact>
-        <Fact name="Graphics">
-          {gpus.length
-            ? gpus
-                .map((g) =>
-                  // Built-in graphics share the PC's memory.
-                  g.dedicatedBytes >= 2 ** 30
-                    ? `${g.name} (${memory(g.dedicatedBytes)})`
-                    : g.name,
-                )
-                .join(", ")
-            : "None found"}
-          {gpus.length > 0 &&
-            !vulkan &&
-            ". Its driver has no Vulkan support, so the processor will be used."}
-        </Fact>
-      </dl>
-    </section>
+    <p className="-mt-3 text-[12.5px] text-muted">
+      <span className="font-medium text-fg">This PC:</span>{" "}
+      {parts.filter(Boolean).join(" · ")}
+      {gpus.length > 0 &&
+        !vulkan &&
+        ". The graphics driver has no Vulkan support, so the processor will be used."}
+    </p>
   );
 }
 
@@ -192,6 +178,7 @@ function ModelCard({
   model,
   state,
   recommended,
+  graphics,
   onDownload,
   onCancel,
   onDelete,
@@ -199,6 +186,8 @@ function ModelCard({
   model: Model;
   state: Models;
   recommended: boolean;
+  /** This PC has a separate graphics card. */
+  graphics: boolean;
   onDownload: () => void;
   onCancel: () => void;
   onDelete: () => void;
@@ -214,9 +203,9 @@ function ModelCard({
   return (
     <li
       aria-labelledby={titleId}
-      className="rounded-lg border border-line bg-surface p-4"
+      className="rounded-lg border border-line bg-surface px-4 py-3"
     >
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id={titleId} className="text-[14px] font-semibold">
@@ -226,8 +215,19 @@ function ModelCard({
             {installed && <Badge>Installed</Badge>}
           </div>
           <p className="mt-0.5 text-[12.5px] text-muted">{use}</p>
+          <p className="tabular mt-1 text-[12px] text-subtle">
+            {[
+              // Otherwise the button says it.
+              installed && size(bytes),
+              `about ${model.wordErrors} mistakes in 100 words`,
+              `1 hour of audio in ${minutes(graphics ? model.gpuSpeed : model.cpuSpeed)}`,
+              `${size(model.memoryBytes)} memory`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2">
           {!installed && !download && partialBytes > 0 && (
             <Button
               size="sm"
@@ -302,16 +302,6 @@ function ModelCard({
           {failure}
         </p>
       )}
-
-      <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 border-t border-line pt-3 text-[12.5px] sm:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)]">
-        <Fact name="Download">{size(bytes)}</Fact>
-        <Fact name="Memory needed">{size(model.memoryBytes)}</Fact>
-        <Fact name="Mistakes">about {model.wordErrors} in 100 words</Fact>
-        <Fact name="1 hour of audio">
-          {minutes(model.cpuSpeed)} on processor, {minutes(model.gpuSpeed)} on
-          graphics card
-        </Fact>
-      </dl>
     </li>
   );
 }
@@ -321,12 +311,3 @@ const minutes = (speed: number) => {
   const value = 60 / speed;
   return value < 1 ? "under 1 min" : `${Math.round(value)} min`;
 };
-
-function Fact({ name, children }: { name: string; children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-subtle">{name}</dt>
-      <dd className="tabular min-w-0 break-words">{children}</dd>
-    </>
-  );
-}

@@ -6,6 +6,7 @@ mod dictation;
 mod files;
 mod recording;
 mod settings;
+mod sound;
 
 use dictation::{Overlay, Press};
 use settings::Settings;
@@ -72,6 +73,7 @@ fn main() {
                 .build(),
         )
         .plugin(tauri_plugin_dialog::init())
+        .register_asynchronous_uri_scheme_protocol(sound::SCHEME, sound::serve)
         .on_window_event(files::on_window_event)
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
@@ -89,6 +91,7 @@ fn main() {
             dictation::set_dictation,
             dictation::close_overlay,
             files::get_jobs,
+            files::search_jobs,
             files::pick_files,
             files::cancel_job,
             files::retry_job,

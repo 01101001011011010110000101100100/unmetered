@@ -11,6 +11,7 @@ fn main() {
         "cancel_download",
         "delete_model",
         "get_jobs",
+        "search_jobs",
         "pick_files",
         "set_options",
         "get_microphones",

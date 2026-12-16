@@ -72,6 +72,15 @@ refused there. Protected files do not work. Windows "N" editions need the Media 
 If the graphics card fails, the processor starts the file again and the app says
 so. Cancelling ends the engine process. Page code never sees file paths.
 
+The list is grouped by day. Search looks in names and texts.
+
+A transcript can be played: click a time to listen from there, or the text to
+correct it. The page asks for the sound by row number (`src-tauri/src/sound.rs`), so
+it can reach only files that are in the list. For this, the place of an added file
+is saved with its transcript. Transcripts from before 2026-12-16 do not have it. The
+web view plays the sound, so its types differ from those that can be transcribed:
+WMA and AVI are not played, and neither is a file that was moved.
+
 ## Recording
 
 Record uses the microphone chosen in Settings, by default the one chosen in
