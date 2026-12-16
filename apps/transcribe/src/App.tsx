@@ -3,6 +3,7 @@ import {
   EmptyState,
   ProductMark,
   Spinner,
+  SupportButton,
   ToastProvider,
   TooltipProvider,
 } from "@unmetered/ui";
@@ -68,17 +69,18 @@ function Shell() {
 
   return (
     <div className="flex h-full flex-col sm:flex-row">
-      <aside className="flex shrink-0 flex-col border-b border-line bg-panel sm:w-52 sm:border-r sm:border-b-0">
+      <aside className="flex shrink-0 flex-col border-b border-line bg-panel sm:w-60 sm:border-r sm:border-b-0">
         <div className="flex items-center gap-2.5 px-4 py-3.5">
           <ProductMark product="transcribe" size={28} />
           <div className="min-w-0 leading-tight">
-            <span className="block text-[10px] font-semibold tracking-[0.08em] text-subtle">
+            <span className="block text-[10px] font-semibold tracking-[0.08em] whitespace-nowrap text-subtle">
               UNMETERED LABS
             </span>
             <span className="block truncate text-[14px] font-semibold">
               Transcribe
             </span>
           </div>
+          <SupportButton className="-mr-1 ml-auto" />
         </div>
         <nav aria-label="Main" className="flex gap-1 px-2 pb-2 sm:flex-col">
           {PAGES.map(({ id, label, icon: Icon }) => (
@@ -105,7 +107,8 @@ function Shell() {
         <main
           ref={main}
           tabIndex={-1}
-          className="min-h-0 flex-1 overflow-y-auto outline-none"
+          // Contains the hidden texts for screen readers, which are positioned.
+          className="relative min-h-0 flex-1 overflow-y-auto outline-none"
         >
           <div className="mx-auto flex min-h-full max-w-[720px] flex-col gap-6 px-5 py-6 sm:px-8 sm:py-8">
             {load.status === "loading" ? (

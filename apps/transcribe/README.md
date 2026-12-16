@@ -4,8 +4,8 @@ A Windows app for private, offline transcription and dictation. Free, open
 source, no account and no tracking.
 
 **Early development (0.1.0).** The app downloads a speech model, transcribes
-audio and video files, and exports TXT, SRT and VTT. Recording and dictation
-follow.
+audio and video files and microphone recordings, exports TXT, SRT and VTT, and
+types what you say into other apps.
 
 ## Develop
 
@@ -49,7 +49,8 @@ pnpm --filter @unmetered/transcribe e2e
   detection, for reuse by later desktop apps.
 
 The window may call only the app's own commands and listen for dragged files;
-`src-tauri/capabilities/main.json` grants each one. Debug builds
+`src-tauri/capabilities/main.json` grants each one. The dictation bar may only
+listen and close itself (`overlay.json`). Debug builds
 also accept `UNMETERED_TEST_*` variables for the tests. Release builds do not.
 
 ## Models
@@ -73,13 +74,39 @@ so. Cancelling ends the engine process. Page code never sees file paths.
 
 ## Recording
 
-Record uses the default microphone in Windows and stops after at most 12 hours
+Record uses the microphone chosen in Settings, by default the one chosen in
+Windows. If the chosen one is not connected, the app says so and never switches to
+another one by itself. A recording stops after at most 12 hours
 (about 115 MB per hour). The sound goes straight to disk as a WAV file, so a lost
 microphone or a crash keeps everything up to that moment. Recordings without a
 transcript are listed on the next start. A bar on every page and the window title
 show that a recording is running. Closing the window asks first.
 
 A recording is kept until its row is deleted.
+
+## Dictation
+
+Off until it is turned on in Settings. Then a shortcut (Ctrl+Alt+D unless changed)
+works in every app: press it, speak, press it again, or hold it while speaking. A
+bar at the bottom of the screen shows that the microphone is on and never takes the
+keyboard. Esc cancels. While dictation is on, closing the window leaves the app in
+the tray; Quit is in the tray menu.
+
+The text is pasted into the window that was in front when dictation began, and only
+if it is still in front. The clipboard is restored once that program has read the
+text. Otherwise the text stays on the clipboard. If the clipboard holds something
+that could not be restored, it is left alone, and the text is available from the tray
+menu. The sound is deleted once it has become text. The last text is kept in memory
+only. A dictation ends after 10 minutes.
+
+Windows does not let the app insert text into programs that run as administrator.
+
+## Support links
+
+The same three places as in the extensions, from `packages/ui/support.tsx`: a heart
+next to the name, a section in Settings, and one prompt after five uses that worked.
+Nothing depends on them. Rust opens only the two addresses it knows, in the user's
+browser and only after a click. The count stays in the web view's storage.
 
 ## Data
 

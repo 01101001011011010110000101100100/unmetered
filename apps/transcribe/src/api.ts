@@ -7,6 +7,8 @@ export interface AppInfo {
   version: string;
   /** Unreadable settings were set aside during this start. */
   settingsReset: boolean;
+  /** Why dictation could not be turned on at the start. */
+  dictationProblem: string | null;
 }
 
 export type Tier = "fast" | "balanced" | "accurate";
@@ -21,9 +23,40 @@ export interface Options {
   gpu: boolean;
 }
 
-export interface Settings extends Options {
-  theme: ThemeValue;
+/** Dictating into other programs. */
+export interface DictationOptions {
+  dictation: boolean;
+  /** Such as "Ctrl+Alt+KeyD". */
+  shortcut: string;
+  /** Listen only while the shortcut is held. */
+  hold: boolean;
 }
+
+export interface Settings extends Options, DictationOptions {
+  theme: ThemeValue;
+  /** `null` follows Windows. */
+  microphone: string | null;
+}
+
+export interface Microphone {
+  id: string;
+  name: string;
+}
+
+/** What the dictation bar shows. */
+export type DictationView = {
+  /** The program that gets the text. */
+  program: string | null;
+  /** Escape cancels. */
+  escape: boolean;
+} & (
+  | { phase: "hidden" }
+  | { phase: "writing" }
+  | { phase: "copied" }
+  | { phase: "listening"; elapsedMs: number; level: number; silent: boolean }
+  | { phase: "inserted"; words: number }
+  | { phase: "problem"; message: string }
+);
 
 export interface Job {
   id: number;
@@ -125,6 +158,15 @@ export const deleteModel = (tier: Tier) =>
 
 export const setOptions = ({ tier, language, gpu }: Options) =>
   invoke<Settings>("set_options", { tier, language, gpu });
+export const getMicrophones = () => invoke<Microphone[]>("get_microphones");
+export const setMicrophone = (id: string | null) =>
+  invoke<Settings>("set_microphone", { id });
+/** Rejects when another program already uses the shortcut. */
+export const setDictation = ({ dictation, shortcut, hold }: DictationOptions) =>
+  invoke<Settings>("set_dictation", { enabled: dictation, shortcut, hold });
+export const onDictation = (handler: (view: DictationView) => void) =>
+  listen<DictationView>("dictation", (event) => handler(event.payload));
+export const closeOverlay = () => invoke<void>("close_overlay");
 export const getJobs = () => invoke<Jobs>("get_jobs");
 /** Opens the system's file dialog. */
 export const pickFiles = () => invoke<Jobs>("pick_files");

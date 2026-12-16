@@ -7,6 +7,7 @@ import {
   Progress,
   Select,
   Spinner,
+  SupportPrompt,
   useToast,
 } from "@unmetered/ui";
 import {
@@ -164,6 +165,8 @@ export function Home({
         </h1>
         {list?.tier && jobs.length > 0 && add}
       </header>
+
+      <SupportPrompt product="Unmetered Transcribe" />
 
       {list?.tier && (
         <section

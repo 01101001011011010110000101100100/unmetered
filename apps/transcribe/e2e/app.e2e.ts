@@ -35,6 +35,10 @@ test("works by keyboard", async () => {
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toHaveText("Transcribe");
   await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("link", { name: "Support Unmetered Labs" }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Transcribe" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(
@@ -88,6 +92,10 @@ test("the theme applies at once and survives a restart", async () => {
     tier: null,
     language: null,
     gpu: true,
+    microphone: null,
+    dictation: false,
+    shortcut: "Ctrl+Alt+KeyD",
+    hold: false,
   });
 
   await running?.close();

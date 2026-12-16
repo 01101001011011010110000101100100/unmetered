@@ -2,19 +2,28 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod dictation;
 mod files;
 mod recording;
 mod settings;
 
+use dictation::{Overlay, Press};
 use settings::Settings;
-use std::{error::Error, path::PathBuf, sync::OnceLock};
-use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
+use std::{
+    error::Error,
+    path::PathBuf,
+    sync::{Arc, Mutex, OnceLock, mpsc},
+};
+use tauri::{
+    App, AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse,
+};
 use unmetered_desktop_core::{
     hardware::{self, Hardware},
     logging::FileLog,
     store::{Loaded, Store},
 };
 use unmetered_transcribe_core::{
+    dictation::Dictation,
     engine::Engines,
     jobs::Jobs,
     models::{self, Model, Models},
@@ -29,6 +38,11 @@ pub struct AppState {
     models: Models,
     jobs: Jobs,
     recorder: Recorder,
+    dictation: Dictation,
+    /// Answered on a thread of their own.
+    presses: mpsc::Sender<Press>,
+    /// Why dictation is off although the user wants it.
+    dictation_problem: Mutex<Option<String>>,
     /// Detected once, when first needed.
     hardware: OnceLock<Hardware>,
 }
@@ -42,9 +56,21 @@ impl AppState {
 fn main() {
     tauri::Builder::default()
         // First, so a second launch only brings the open window forward.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _| {
+            // Tests cannot press a shortcut without disturbing the keyboard.
+            #[cfg(debug_assertions)]
+            match _args.get(1).map(String::as_str) {
+                Some("--shortcut-down") => return dictation::press(app, Press::Down(0)),
+                Some("--shortcut-up") => return dictation::press(app, Press::Up),
+                _ => {}
+            }
             show_main(app)
         }))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(dictation::on_shortcut)
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .on_window_event(files::on_window_event)
         .invoke_handler(tauri::generate_handler![
@@ -58,6 +84,10 @@ fn main() {
             commands::cancel_download,
             commands::delete_model,
             commands::set_options,
+            commands::get_microphones,
+            commands::set_microphone,
+            dictation::set_dictation,
+            dictation::close_overlay,
             files::get_jobs,
             files::pick_files,
             files::cancel_job,
@@ -84,6 +114,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
         models: models_dir,
         transcripts: transcripts_dir,
         recordings: recordings_dir,
+        dictation: dictation_dir,
     } = data_dirs(app.handle())?;
     // The app stays usable without a log, for example on a full disk.
     if let Ok(log) = FileLog::open(&logs_dir, "transcribe") {
@@ -99,6 +130,9 @@ fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
     let theme = settings.get().theme;
     let models = Models::new(models_dir, catalog());
     let jobs = Jobs::open(transcripts_dir, recordings_dir, engines(), models.clone());
+    let overlay = Arc::new(Overlay::new(app.handle().clone()));
+    let dictation = Dictation::new(dictation_dir, engines(), models.clone(), overlay);
+    let (presses, pressed) = mpsc::channel();
     // Before the window exists, so its first command finds the state.
     app.manage(AppState {
         settings,
@@ -107,6 +141,9 @@ fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
         models,
         jobs,
         recorder: Recorder::default(),
+        dictation,
+        presses,
+        dictation_problem: Mutex::default(),
         hardware: OnceLock::new(),
     });
 
@@ -117,18 +154,25 @@ fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
         .center()
         // The native theme also drives prefers-color-scheme, so the first
         // paint already has the right colors.
-        .theme(theme.native());
-    #[cfg(debug_assertions)]
-    let window = allow_test_debugging(window);
-    window.build()?;
+        .theme(theme.native())
+        // The only links lead to the project's own pages.
+        .on_new_window(|url, _| {
+            commands::open_support_link(url.as_str());
+            NewWindowResponse::Deny
+        });
+    allow_test_debugging(window).build()?;
+    dictation::setup(app, pressed)?;
     Ok(())
 }
 
-/// Lets the end-to-end tests attach to the window. Not in release builds.
-#[cfg(debug_assertions)]
-fn allow_test_debugging<'a>(
-    window: WebviewWindowBuilder<'a, tauri::Wry, App>,
-) -> WebviewWindowBuilder<'a, tauri::Wry, App> {
+/// Lets the end-to-end tests attach to the window. Changes nothing in release
+/// builds. Windows that share a profile must all be given the same arguments.
+fn allow_test_debugging<'a, M: Manager<tauri::Wry>>(
+    window: WebviewWindowBuilder<'a, tauri::Wry, M>,
+) -> WebviewWindowBuilder<'a, tauri::Wry, M> {
+    if !cfg!(debug_assertions) {
+        return window;
+    }
     let port = std::env::var("UNMETERED_TEST_DEBUG_PORT")
         .ok()
         .and_then(|p| p.parse::<u16>().ok());
@@ -211,6 +255,8 @@ struct DataDirs {
     models: PathBuf,
     transcripts: PathBuf,
     recordings: PathBuf,
+    /// Sound that is deleted as soon as it has become text.
+    dictation: PathBuf,
 }
 
 /// Folders for settings, logs, models, transcripts and recordings. Debug builds accept an override so that
@@ -224,6 +270,7 @@ fn data_dirs(app: &AppHandle) -> tauri::Result<DataDirs> {
             models: dir.join("models"),
             transcripts: dir.join("transcripts"),
             recordings: dir.join("recordings"),
+            dictation: dir.join("dictation"),
             config: dir,
         });
     }
@@ -235,5 +282,6 @@ fn data_dirs(app: &AppHandle) -> tauri::Result<DataDirs> {
         models: local.join("models"),
         transcripts: local.join("transcripts"),
         recordings: local.join("recordings"),
+        dictation: local.join("dictation"),
     })
 }

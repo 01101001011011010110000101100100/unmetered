@@ -16,8 +16,9 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-dialog = "2"
+tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
 unmetered-desktop-core = { path = "../../../crates/desktop-core" }
 unmetered-transcribe-core = { path = "../../../crates/transcribe-core" }

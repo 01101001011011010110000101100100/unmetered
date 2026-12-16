@@ -5,6 +5,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   EmptyState,
+  recordSuccessfulUse,
   Spinner,
   useToast,
 } from "@unmetered/ui";
@@ -57,15 +58,17 @@ export function Transcript({ job, onBack }: { job: Job; onBack: () => void }) {
     try {
       await navigator.clipboard.writeText(await getTranscriptText(id));
       toast({ tone: "success", title: "Copied" });
+      void recordSuccessfulUse();
     } catch (e) {
       fail(typeof e === "string" ? e : "The text could not be copied.");
     }
   };
   const save = (saving: Promise<boolean>) =>
-    void saving.then(
-      (saved) => saved && toast({ tone: "success", title: "Saved" }),
-      fail,
-    );
+    void saving.then((saved) => {
+      if (!saved) return;
+      toast({ tone: "success", title: "Saved" });
+      void recordSuccessfulUse();
+    }, fail);
   const edit = async (index: number, text: string) => {
     try {
       await editSegment(id, index, text);

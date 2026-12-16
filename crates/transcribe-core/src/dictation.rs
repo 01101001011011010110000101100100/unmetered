@@ -1,0 +1,489 @@
+//! Dictation: listen, turn the speech into text, and hand it to the program
+//! the user was working in. The sound is deleted as soon as the text is there.
+
+use crate::{
+    engine::{Canceller, Engines, RunError, run_with_fallback},
+    jobs::{Options, explain, media_support_installed, threads},
+    models::Models,
+    recorder::{Problem, Recorder, Source},
+};
+use serde::Serialize;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc},
+    thread,
+    time::{Duration, Instant},
+};
+use unmetered_transcribe_protocol::{Event, Request};
+
+/// Ends a dictation that was forgotten.
+const MAX_LENGTH: Duration = Duration::from_secs(10 * 60);
+const UPDATE_EVERY: Duration = Duration::from_millis(80);
+/// Long enough to start talking before a muted microphone is suspected.
+const SILENT_AFTER_MS: u64 = 4000;
+const SUCCESS_SHOWN: Duration = Duration::from_millis(1500);
+const PROBLEM_SHOWN: Duration = Duration::from_secs(6);
+
+/// What the overlay shows.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(
+    tag = "phase",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum View {
+    Hidden,
+    Listening {
+        elapsed_ms: u64,
+        /// Loudness from 0 to 1.
+        level: f32,
+        /// Nothing has been heard for a while.
+        silent: bool,
+    },
+    Writing,
+    Inserted {
+        words: usize,
+    },
+    /// Not inserted, but ready for Ctrl+V.
+    Copied,
+    Problem {
+        message: String,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Delivery {
+    Inserted,
+    Copied,
+    /// Neither worked, or it is not known. The text can still be copied later.
+    Unknown,
+}
+
+/// The parts that belong to the app's windows.
+pub trait Host: Send + Sync + 'static {
+    fn show(&self, target: isize, view: &View);
+    /// Inserts the text into `target`, or else copies it.
+    fn deliver(&self, target: isize, text: &str) -> Delivery;
+}
+
+/// Cheap to clone; all clones share the same state.
+#[derive(Clone)]
+pub struct Dictation {
+    dir: Arc<Path>,
+    engines: Arc<Engines>,
+    models: Models,
+    host: Arc<dyn Host>,
+    recorder: Recorder,
+    state: Arc<Mutex<State>>,
+}
+
+#[derive(Default)]
+struct State {
+    active: Option<Active>,
+    /// Counts dictations, so an old one never hides a newer one.
+    count: u64,
+    /// Kept in memory only.
+    last_text: Option<String>,
+}
+
+struct Active {
+    ending: mpsc::Sender<Ending>,
+    canceller: Arc<Canceller>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Ending {
+    Finish,
+    Cancel,
+}
+
+impl Dictation {
+    /// Deletes sound that a crash may have left in `dir`.
+    pub fn new(dir: PathBuf, engines: Engines, models: Models, host: Arc<dyn Host>) -> Self {
+        if let Err(e) = fs::remove_dir_all(&dir)
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            log::warn!("deleting old dictation sound failed: {:?}", e.kind());
+        }
+        Self {
+            dir: dir.into(),
+            engines: engines.into(),
+            models,
+            host,
+            recorder: Recorder::default(),
+            state: Arc::default(),
+        }
+    }
+
+    /// Starts listening for text that goes to `target`. Does nothing while a
+    /// dictation is running. Never blocks.
+    pub fn start(
+        &self,
+        target: isize,
+        options: Result<Options, String>,
+        open: impl FnOnce() -> Result<Box<dyn Source>, Problem> + Send + 'static,
+    ) {
+        let mut state = self.lock();
+        if state.active.is_some() {
+            return;
+        }
+        let (ending, endings) = mpsc::channel();
+        let canceller = Arc::new(Canceller::default());
+        state.count += 1;
+        let count = state.count;
+        let this = self.clone();
+        let cancel = canceller.clone();
+        let spawned = thread::Builder::new()
+            .name("dictate".into())
+            .spawn(move || {
+                let result = options
+                    .and_then(|options| this.dictate(target, &options, open, &endings, &cancel));
+                this.end(target, count, result);
+            });
+        if spawned.is_err() {
+            log::error!("starting a dictation failed");
+            return;
+        }
+        // The thread waits for the lock before it clears this.
+        state.active = Some(Active { ending, canceller });
+    }
+
+    /// Ends listening and writes what was said.
+    pub fn finish(&self) {
+        if let Some(active) = &self.lock().active {
+            let _ = active.ending.send(Ending::Finish);
+        }
+    }
+
+    /// Ends the dictation without any text.
+    pub fn cancel(&self) {
+        if let Some(active) = &self.lock().active {
+            active.canceller.cancel();
+            let _ = active.ending.send(Ending::Cancel);
+        }
+    }
+
+    /// Takes a finished message away before its time.
+    pub fn dismiss(&self) {
+        let state = self.lock();
+        if state.active.is_none() {
+            self.host.show(0, &View::Hidden);
+        }
+    }
+
+    pub fn is_active(&self) -> bool {
+        self.lock().active.is_some()
+    }
+
+    pub fn last_text(&self) -> Option<String> {
+        self.lock().last_text.clone()
+    }
+
+    /// Returns the last thing to show, or an explanation for the user.
+    fn dictate(
+        &self,
+        target: isize,
+        options: &Options,
+        open: impl FnOnce() -> Result<Box<dyn Source>, Problem> + Send + 'static,
+        endings: &mpsc::Receiver<Ending>,
+        canceller: &Canceller,
+    ) -> Result<View, String> {
+        let sound = Sound(self.dir.join("dictation.wav"));
+        let (send, receive) = mpsc::channel();
+        self.recorder.start(sound.0.clone(), open, move |length| {
+            let _ = send.send(length);
+        })?;
+        let heard = self.listen(target, endings);
+        self.recorder.stop();
+        let length = receive.recv().ok().flatten();
+        let Some(heard) = heard else {
+            return Ok(View::Hidden);
+        };
+        if length.is_none() {
+            let notice = self.recorder.status().notice;
+            return Err(notice.unwrap_or_else(|| "Nothing was recorded.".into()));
+        }
+        if !heard {
+            return Err("No sound was heard. Check that the microphone is not muted.".into());
+        }
+
+        self.host.show(target, &View::Writing);
+        let text = match self.write(&sound.0, options, canceller) {
+            Err(RunError::Cancelled) => return Ok(View::Hidden),
+            result => result.map_err(explain)?,
+        };
+        drop(sound);
+        if text.is_empty() {
+            return Err("No speech was recognized.".into());
+        }
+        let words = text.split_whitespace().count();
+        self.lock().last_text = Some(text.clone());
+        Ok(match self.host.deliver(target, &text) {
+            Delivery::Inserted => View::Inserted { words },
+            Delivery::Copied => View::Copied,
+            Delivery::Unknown => View::Problem {
+                message: "The text may not have arrived. You can copy it from the tray icon."
+                    .into(),
+            },
+        })
+    }
+
+    /// Returns whether there was any sound, or `None` when cancelled.
+    fn listen(&self, target: isize, endings: &mpsc::Receiver<Ending>) -> Option<bool> {
+        let began = Instant::now();
+        let mut heard = false;
+        loop {
+            if let Some(now) = self.recorder.status().recording {
+                heard |= now.heard;
+                let view = View::Listening {
+                    elapsed_ms: now.elapsed_ms,
+                    level: now.level,
+                    silent: !heard && now.elapsed_ms > SILENT_AFTER_MS,
+                };
+                self.host.show(target, &view);
+            } else {
+                return Some(heard); // the microphone was lost
+            }
+            match endings.recv_timeout(UPDATE_EVERY) {
+                Ok(Ending::Cancel) => return None,
+                Err(mpsc::RecvTimeoutError::Timeout) if began.elapsed() < MAX_LENGTH => {}
+                _ => {
+                    let last = self.recorder.status().recording;
+                    return Some(heard || last.is_some_and(|now| now.heard));
+                }
+            }
+        }
+    }
+
+    fn write(
+        &self,
+        sound: &Path,
+        options: &Options,
+        canceller: &Canceller,
+    ) -> Result<String, RunError> {
+        let Some(model) = self.models.installed_path(options.tier) else {
+            return Err(RunError::Failed(
+                unmetered_transcribe_protocol::Failure::Model,
+            ));
+        };
+        if !media_support_installed() {
+            return Err(RunError::NotStarted);
+        }
+        let request = Request {
+            model,
+            media: sound.to_owned(),
+            language: options.language.clone(),
+            threads: threads(),
+        };
+        // `run_with_fallback` borrows two callbacks, and both need the text.
+        let text = std::cell::RefCell::new(String::new());
+        run_with_fallback(
+            &self.engines,
+            options.gpu,
+            &request,
+            canceller,
+            |_| text.borrow_mut().clear(),
+            |event| {
+                if let Event::Segment(segment) = event {
+                    text.borrow_mut().push_str(&segment.text);
+                }
+            },
+        )?;
+        Ok(text.into_inner().trim().to_owned())
+    }
+
+    fn end(&self, target: isize, count: u64, result: Result<View, String>) {
+        let view = result.unwrap_or_else(|message| View::Problem { message });
+        let shown = match view {
+            View::Hidden => Duration::ZERO,
+            View::Inserted { .. } => SUCCESS_SHOWN,
+            _ => PROBLEM_SHOWN,
+        };
+        {
+            // Held while showing, so a new dictation cannot be painted over.
+            let mut state = self.lock();
+            state.active = None;
+            self.host.show(target, &view);
+        }
+        if view == View::Hidden {
+            return;
+        }
+        thread::sleep(shown);
+        let state = self.lock();
+        if state.active.is_none() && state.count == count {
+            self.host.show(target, &View::Hidden);
+        }
+    }
+
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// The recorded sound, deleted however the dictation ends.
+struct Sound(PathBuf);
+
+impl Drop for Sound {
+    fn drop(&mut self) {
+        if let Err(e) = fs::remove_file(&self.0)
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            log::error!("deleting dictation sound failed: {:?}", e.kind());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::jobs::tests::{Setup, options};
+
+    struct Tone(i16);
+    impl Source for Tone {
+        fn name(&self) -> String {
+            "Test microphone".into()
+        }
+        fn read(&mut self, out: &mut Vec<i16>) -> Result<(), Problem> {
+            out.extend([self.0; 320]);
+            Ok(())
+        }
+    }
+    fn loud() -> Result<Box<dyn Source>, Problem> {
+        Ok(Box::new(Tone(8000)))
+    }
+    fn muted() -> Result<Box<dyn Source>, Problem> {
+        Ok(Box::new(Tone(0)))
+    }
+
+    struct FakeHost {
+        delivery: Delivery,
+        views: Mutex<Vec<View>>,
+        texts: Mutex<Vec<(isize, String)>>,
+    }
+    impl Host for FakeHost {
+        fn show(&self, _: isize, view: &View) {
+            self.views.lock().unwrap().push(view.clone());
+        }
+        fn deliver(&self, target: isize, text: &str) -> Delivery {
+            self.texts.lock().unwrap().push((target, text.into()));
+            self.delivery
+        }
+    }
+
+    fn new(setup: &Setup, delivery: Delivery) -> (Dictation, Arc<FakeHost>) {
+        let host = Arc::new(FakeHost {
+            delivery,
+            views: Mutex::default(),
+            texts: Mutex::default(),
+        });
+        let dictation = Dictation::new(
+            setup.dir.path().join("dictation"),
+            setup.engines.clone(),
+            setup.models(),
+            host.clone(),
+        );
+        (dictation, host)
+    }
+
+    fn wait(until: impl Fn() -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while !until() {
+            assert!(Instant::now() < deadline, "timed out");
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    fn listening(host: &FakeHost) -> bool {
+        let views = host.views.lock().unwrap();
+        matches!(views.last(), Some(View::Listening { level, .. }) if *level > 0.0)
+    }
+
+    fn last(host: &FakeHost) -> View {
+        host.views.lock().unwrap().last().cloned().unwrap()
+    }
+
+    fn sound_is_gone(setup: &Setup) -> bool {
+        !setup.dir.path().join("dictation/dictation.wav").exists()
+    }
+
+    #[test]
+    fn speech_reaches_the_window_it_began_in() {
+        let setup = Setup::new();
+        let (dictation, host) = new(&setup, Delivery::Inserted);
+        dictation.start(7, Ok(options(true)), loud);
+        dictation.start(8, Ok(options(true)), loud); // ignored
+        wait(|| listening(&host));
+        dictation.finish();
+        wait(|| !dictation.is_active());
+        assert_eq!(last(&host), View::Inserted { words: 2 });
+        assert!(host.views.lock().unwrap().contains(&View::Writing));
+        let texts = host.texts.lock().unwrap().clone();
+        assert_eq!(texts, [(7, "Recorded words.".to_owned())]);
+        assert_eq!(dictation.last_text().as_deref(), Some("Recorded words."));
+        assert!(sound_is_gone(&setup));
+        wait(|| last(&host) == View::Hidden);
+    }
+
+    #[test]
+    fn cancelling_leaves_nothing() {
+        let setup = Setup::new();
+        let (dictation, host) = new(&setup, Delivery::Inserted);
+        dictation.start(7, Ok(options(false)), loud);
+        wait(|| listening(&host));
+        dictation.cancel();
+        wait(|| !dictation.is_active());
+        assert_eq!(last(&host), View::Hidden);
+        assert!(host.texts.lock().unwrap().is_empty() && sound_is_gone(&setup));
+        assert!(dictation.last_text().is_none());
+    }
+
+    #[test]
+    fn problems_are_explained() {
+        let setup = Setup::new();
+        let (dictation, host) = new(&setup, Delivery::Inserted);
+        let problem = || match last(&host) {
+            View::Problem { message } => message,
+            other => panic!("{other:?}"),
+        };
+        dictation.start(7, Err("No model.".into()), loud);
+        wait(|| !dictation.is_active());
+        assert_eq!(problem(), "No model.");
+
+        dictation.start(7, Ok(options(false)), || Err(Problem::NoMicrophone));
+        wait(|| !dictation.is_active());
+        assert!(problem().contains("No microphone"));
+
+        // Silence never reaches the engine, which might invent words.
+        dictation.start(7, Ok(options(false)), muted);
+        wait(|| matches!(last(&host), View::Listening { elapsed_ms, .. } if elapsed_ms > 0));
+        dictation.finish();
+        wait(|| !dictation.is_active());
+        assert!(problem().contains("No sound"));
+        assert!(host.texts.lock().unwrap().is_empty() && sound_is_gone(&setup));
+    }
+
+    #[test]
+    fn undelivered_text_can_still_be_copied() {
+        let setup = Setup::new();
+        for (delivery, copied) in [(Delivery::Copied, true), (Delivery::Unknown, false)] {
+            let (dictation, host) = new(&setup, delivery);
+            dictation.start(7, Ok(options(false)), loud);
+            wait(|| listening(&host));
+            dictation.finish();
+            wait(|| !dictation.is_active());
+            assert_eq!(last(&host) == View::Copied, copied);
+            assert!(dictation.last_text().is_some());
+        }
+    }
+
+    #[test]
+    fn sound_left_by_a_crash_is_deleted_at_the_start() {
+        let setup = Setup::new();
+        let dir = setup.dir.path().join("dictation");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("dictation.wav"), "sound").unwrap();
+        let _dictation = new(&setup, Delivery::Inserted);
+        assert!(sound_is_gone(&setup));
+    }
+}

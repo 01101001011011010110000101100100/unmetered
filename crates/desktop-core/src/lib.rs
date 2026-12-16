@@ -3,5 +3,7 @@
 
 pub mod download;
 pub mod hardware;
+#[cfg(windows)]
+pub mod insert;
 pub mod logging;
 pub mod store;

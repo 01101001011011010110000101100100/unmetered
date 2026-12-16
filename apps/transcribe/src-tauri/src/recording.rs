@@ -5,11 +5,12 @@ use crate::{
     AppState,
     files::{JobList, list, options},
 };
+use std::sync::PoisonError;
 use tauri::{AppHandle, Manager, State, WebviewWindow, Window};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use unmetered_transcribe_core::{
     microphone,
-    recorder::{Open, Status},
+    recorder::{Problem, Source, Status},
 };
 
 const TITLE: &str = "Unmetered Transcribe";
@@ -23,7 +24,8 @@ pub fn start_recording(
     let options = options(&state)?;
     let (id, path) = state.jobs.new_recording();
     let app = window.app_handle().clone();
-    state.recorder.start(path, source(), move |length_ms| {
+    let source = source(state.settings.get().microphone);
+    state.recorder.start(path, source, move |length_ms| {
         let added =
             length_ms.map(|ms| app.state::<AppState>().jobs.add_recording(id, ms, &options));
         if let Some(Err(e)) = added {
@@ -68,11 +70,24 @@ pub fn confirm_close(window: &Window) {
             if !close {
                 return;
             }
-            closing.state::<AppState>().recorder.stop();
-            if let Err(e) = closing.destroy() {
+            let state = closing.state::<AppState>();
+            state.recorder.stop();
+            let closed = if stays_in_tray(&state) {
+                closing.hide()
+            } else {
+                closing.destroy()
+            };
+            if let Err(e) = closed {
                 log::error!("closing the window failed: {e}");
             }
         });
+}
+
+/// Closing the window must not end dictation, which works without it. When the
+/// shortcut could not be registered there is no tray icon to come back from.
+pub fn stays_in_tray(state: &AppState) -> bool {
+    let problem = state.dictation_problem.lock();
+    state.settings.get().dictation && problem.unwrap_or_else(PoisonError::into_inner).is_none()
 }
 
 fn set_title(app: &AppHandle, title: &str) {
@@ -82,12 +97,14 @@ fn set_title(app: &AppHandle, title: &str) {
 }
 
 /// Tests must not depend on a microphone, nor record the person testing.
-fn source() -> Open {
-    #[cfg(debug_assertions)]
-    if std::env::var_os("UNMETERED_TEST_MIC").is_some() {
-        return test_microphone::open;
+pub fn source(id: Option<String>) -> impl FnOnce() -> Result<Box<dyn Source>, Problem> + Send {
+    move || {
+        #[cfg(debug_assertions)]
+        if std::env::var_os("UNMETERED_TEST_MIC").is_some() {
+            return test_microphone::open(id.as_deref());
+        }
+        microphone::open(id.as_deref())
     }
-    microphone::open
 }
 
 #[cfg(debug_assertions)]
@@ -101,7 +118,10 @@ mod test_microphone {
         sent: u64,
     }
 
-    pub fn open() -> Result<Box<dyn Source>, Problem> {
+    pub fn open(id: Option<&str>) -> Result<Box<dyn Source>, Problem> {
+        if id.is_some_and(|id| id != "test") {
+            return Err(Problem::NotConnected);
+        }
         if std::env::var("UNMETERED_TEST_MIC").as_deref() == Ok("denied") {
             return Err(Problem::Denied);
         }

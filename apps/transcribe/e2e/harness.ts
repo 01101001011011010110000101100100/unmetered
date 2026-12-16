@@ -42,12 +42,17 @@ async function freePort(): Promise<number> {
 
 type Env = Record<string, string>;
 
-export function start(dir: string, port?: number, env?: Env): ChildProcess {
+export function start(
+  dir: string,
+  port?: number,
+  env?: Env,
+  args: string[] = [],
+): ChildProcess {
   if (!existsSync(EXE))
     throw new Error(
       "Run `pnpm --filter @unmetered/transcribe e2e:build` first",
     );
-  return spawn(EXE, [], {
+  return spawn(EXE, args, {
     stdio: "ignore",
     env: {
       ...process.env,
@@ -79,7 +84,11 @@ export async function launch(dir: string, env?: Env) {
       );
     try {
       const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
-      const page: Page | undefined = browser.contexts()[0]?.pages()[0];
+      // The dictation bar is a page too.
+      const page: Page | undefined = browser
+        .contexts()[0]
+        ?.pages()
+        .find((p) => !p.url().includes("overlay"));
       if (page) {
         await page.getByRole("navigation", { name: "Main" }).waitFor();
         // Keyboard tests must not depend on which desktop window is in front.

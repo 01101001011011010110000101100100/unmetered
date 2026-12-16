@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "overlay",
+  "description": "The dictation bar hears what to show and can be closed. It never receives the dictated text",
+  "windows": ["overlay"],
+  "permissions": [
+    "allow-close-overlay",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

@@ -9,6 +9,7 @@ export * from "./controls";
 export * from "./toast";
 export * from "./resize";
 export * from "./marks";
+export * from "./support";
 
 export function ProductHeader({
   name,

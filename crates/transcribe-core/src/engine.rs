@@ -55,6 +55,34 @@ impl Canceller {
     }
 }
 
+/// Like `run`, but tries the graphics card first if `gpu` is set, and the
+/// processor when the card fails. `on_attempt` runs before each try and is told
+/// whether the card has already failed.
+pub fn run_with_fallback(
+    engines: &Engines,
+    gpu: bool,
+    request: &Request,
+    canceller: &Canceller,
+    mut on_attempt: impl FnMut(bool),
+    mut on_event: impl FnMut(Event),
+) -> Result<(), RunError> {
+    if gpu {
+        on_attempt(false);
+        let result = run(&engines.gpu, request, canceller, &mut on_event);
+        let gpu_problem = match result {
+            Err(RunError::NotStarted | RunError::Crashed) => true,
+            Err(RunError::Failed(reason)) => reason.depends_on_gpu(),
+            _ => false,
+        };
+        if !gpu_problem {
+            return result;
+        }
+        log::warn!("the graphics card failed ({result:?}); using the processor");
+    }
+    on_attempt(gpu);
+    run(&engines.cpu, request, canceller, on_event)
+}
+
 /// Blocks until the engine has ended. `on_event` gets everything except the
 /// final result.
 pub fn run(

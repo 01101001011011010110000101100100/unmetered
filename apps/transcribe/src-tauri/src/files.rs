@@ -69,12 +69,25 @@ enum Dragged {
 }
 
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
+    if window.label() != "main" {
+        // The dictation bar goes only when dictation is turned off.
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+        }
+        return;
+    }
     let drag = match event {
         WindowEvent::DragDrop(drag) => drag,
         WindowEvent::CloseRequested { api, .. } => {
-            if window.state::<AppState>().recorder.is_recording() {
+            let state = window.state::<AppState>();
+            if state.recorder.is_recording() {
                 api.prevent_close();
                 recording::confirm_close(window);
+            } else if recording::stays_in_tray(&state) {
+                api.prevent_close();
+                if let Err(e) = window.hide() {
+                    log::error!("hiding the window failed: {e}");
+                }
             }
             return;
         }

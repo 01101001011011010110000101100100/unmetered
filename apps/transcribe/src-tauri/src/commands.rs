@@ -6,16 +6,21 @@ use crate::{
     settings::{Settings, Theme},
 };
 use serde::Serialize;
-use std::{io, path::Path, process::Command};
+use std::{ffi::OsStr, io, process::Command, sync::PoisonError};
 use tauri::{AppHandle, State, WebviewWindow};
 use unmetered_desktop_core::hardware::Hardware;
-use unmetered_transcribe_core::models::{Snapshot, Tier, recommend};
+use unmetered_transcribe_core::{
+    microphone::{self, Device},
+    models::{Snapshot, Tier, recommend},
+};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppInfo {
     version: String,
     settings_reset: bool,
+    /// Why dictation could not be turned on at the start.
+    dictation_problem: Option<String>,
 }
 
 #[tauri::command]
@@ -23,6 +28,11 @@ pub fn app_info(app: AppHandle, state: State<'_, AppState>) -> AppInfo {
     AppInfo {
         version: app.package_info().version.to_string(),
         settings_reset: state.settings_reset,
+        dictation_problem: state
+            .dictation_problem
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone(),
     }
 }
 
@@ -59,7 +69,25 @@ pub fn set_options(
     })
 }
 
-fn save(state: &AppState, change: impl FnOnce(&mut Settings)) -> Result<Settings, String> {
+#[tauri::command(async)]
+pub fn get_microphones() -> Vec<Device> {
+    #[cfg(debug_assertions)]
+    if std::env::var_os("UNMETERED_TEST_MIC").is_some() {
+        return vec![Device {
+            id: "test".into(),
+            name: "Test microphone".into(),
+        }];
+    }
+    microphone::list()
+}
+
+/// Used by the next recording or dictation. `None` follows Windows.
+#[tauri::command(async)]
+pub fn set_microphone(state: State<'_, AppState>, id: Option<String>) -> Result<Settings, String> {
+    save(&state, |s| s.microphone = id)
+}
+
+pub fn save(state: &AppState, change: impl FnOnce(&mut Settings)) -> Result<Settings, String> {
     state.settings.update(change).map_err(|e| {
         log::error!("saving settings failed: {:?}", e.kind());
         "Your change could not be saved. Check that the disk is not full.".to_owned()
@@ -69,7 +97,7 @@ fn save(state: &AppState, change: impl FnOnce(&mut Settings)) -> Result<Settings
 #[tauri::command]
 pub fn open_logs(state: State<'_, AppState>) -> Result<(), String> {
     std::fs::create_dir_all(&state.logs_dir)
-        .and_then(|()| open_folder(&state.logs_dir))
+        .and_then(|()| open_outside(&state.logs_dir))
         .map_err(|e| {
             log::error!("opening the logs folder failed: {:?}", e.kind());
             "The logs folder could not be opened.".to_owned()
@@ -118,7 +146,32 @@ pub fn delete_model(state: State<'_, AppState>, tier: Tier) -> Result<Snapshot, 
     Ok(state.models.snapshot())
 }
 
-fn open_folder(path: &Path) -> io::Result<()> {
+/// The only pages the app can open, and only after a click on their link. The
+/// same addresses are in packages/ui/support-state.ts.
+const SUPPORT_LINKS: [&str; 2] = [
+    "https://github.com/sponsors/01101001011011010110000101100100",
+    "https://github.com/01101001011011010110000101100100/unmetered",
+];
+
+/// Opens a support link in the user's browser and ignores everything else.
+pub fn open_support_link(url: &str) {
+    if !SUPPORT_LINKS.contains(&url) {
+        log::warn!("refused to open an unknown link");
+        return;
+    }
+    // Tests must not open a browser.
+    #[cfg(debug_assertions)]
+    if let Some(path) = std::env::var_os("UNMETERED_TEST_LINK") {
+        let _ = std::fs::write(path, url);
+        return;
+    }
+    if let Err(e) = open_outside(url) {
+        log::error!("opening the browser failed: {:?}", e.kind());
+    }
+}
+
+/// Opens a folder or a web address with the program the user prefers for it.
+fn open_outside(target: impl AsRef<OsStr>) -> io::Result<()> {
     let program = if cfg!(windows) {
         "explorer"
     } else if cfg!(target_os = "macos") {
@@ -126,5 +179,19 @@ fn open_folder(path: &Path) -> io::Result<()> {
     } else {
         "xdg-open"
     };
-    Command::new(program).arg(path).spawn().map(|_| ())
+    Command::new(program).arg(target).spawn().map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_page_links_only_to_addresses_that_open() {
+        let page = include_str!("../../../../packages/ui/support-state.ts");
+        for link in SUPPORT_LINKS {
+            assert!(page.contains(&format!("\"{link}\"")), "{link}");
+        }
+        assert_eq!(page.matches("https://").count(), SUPPORT_LINKS.len());
+    }
 }

@@ -4,7 +4,7 @@
 
 use crate::{
     Segment,
-    engine::{Canceller, Engines, RunError, run},
+    engine::{Canceller, Engines, RunError, run_with_fallback},
     models::{Models, Tier},
     recorder::repair,
 };
@@ -377,26 +377,14 @@ impl Jobs {
             language: options.language.clone(),
             threads: threads(),
         };
-        let attempt = |program: &Path, fell_back: bool| {
-            self.reset(id, options.language.clone(), fell_back);
-            run(program, &request, canceller, |event| {
-                self.on_event(id, event)
-            })
-        };
-        let mut result = if options.gpu {
-            attempt(&self.engines.gpu, false)
-        } else {
-            attempt(&self.engines.cpu, false)
-        };
-        let gpu_problem = match result {
-            Err(RunError::NotStarted | RunError::Crashed) => true,
-            Err(RunError::Failed(reason)) => reason.depends_on_gpu(),
-            _ => false,
-        };
-        if options.gpu && gpu_problem {
-            log::warn!("the graphics card failed ({result:?}); using the processor");
-            result = attempt(&self.engines.cpu, true);
-        }
+        let result = run_with_fallback(
+            &self.engines,
+            options.gpu,
+            &request,
+            canceller,
+            |fell_back| self.reset(id, options.language.clone(), fell_back),
+            |event| self.on_event(id, event),
+        );
         result.map_err(|e| {
             if e != RunError::Cancelled {
                 log::error!("transcribing failed: {e:?}");
@@ -530,7 +518,7 @@ fn recording_name(id: u64) -> String {
     )
 }
 
-fn explain(error: RunError) -> &'static str {
+pub(crate) fn explain(error: RunError) -> &'static str {
     match error {
         RunError::Cancelled => "Cancelled.",
         RunError::NotStarted => {
@@ -559,13 +547,13 @@ fn explain(error: RunError) -> &'static str {
 }
 
 /// About one thread per processor core, which is fastest for Whisper.
-fn threads() -> u16 {
+pub(crate) fn threads() -> u16 {
     let logical = thread::available_parallelism().map_or(2, |n| n.get());
     (logical / 2).clamp(1, 8) as u16
 }
 
 /// Windows "N" editions come without the parts that read media files.
-fn media_support_installed() -> bool {
+pub(crate) fn media_support_installed() -> bool {
     !cfg!(windows)
         || std::env::var_os("SystemRoot").is_some_and(|root| {
             let system = PathBuf::from(root).join("System32");
@@ -664,7 +652,7 @@ fn load_one(path: &Path) -> Option<Entry> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::models::catalog;
     use std::time::{Duration, Instant};
@@ -680,13 +668,13 @@ mod tests {
             .expect("cargo test builds the examples")
     }
 
-    struct Setup {
-        dir: tempfile::TempDir,
-        engines: Engines,
+    pub struct Setup {
+        pub dir: tempfile::TempDir,
+        pub engines: Engines,
     }
 
     impl Setup {
-        fn new() -> Self {
+        pub fn new() -> Self {
             let dir = tempfile::tempdir().unwrap();
             let cpu = fake_engine();
             // The fake behaves like the graphics build when named like it.
@@ -701,15 +689,18 @@ mod tests {
             }
         }
 
-        fn open(&self) -> Jobs {
+        pub fn models(&self) -> Models {
             let mut models = catalog();
             for m in &mut models {
                 m.bytes = 5;
             }
-            let models = Models::new(self.dir.path().join("models"), models);
+            Models::new(self.dir.path().join("models"), models)
+        }
+
+        fn open(&self) -> Jobs {
             let transcripts = self.dir.path().join("transcripts");
             let recordings = self.dir.path().join("recordings");
-            Jobs::open(transcripts, recordings, self.engines.clone(), models)
+            Jobs::open(transcripts, recordings, self.engines.clone(), self.models())
         }
 
         /// A "media file" whose lines tell the fake engine what to do.
@@ -720,7 +711,7 @@ mod tests {
         }
     }
 
-    fn options(gpu: bool) -> Options {
+    pub fn options(gpu: bool) -> Options {
         Options {
             tier: Tier::Fast,
             language: None,

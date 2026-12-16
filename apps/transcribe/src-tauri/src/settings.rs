@@ -1,3 +1,4 @@
+use crate::dictation;
 use serde::{Deserialize, Serialize};
 use unmetered_desktop_core::store::Document;
 use unmetered_transcribe_core::models::Tier;
@@ -35,6 +36,14 @@ pub struct Settings {
     pub language: Option<String>,
     /// Use the graphics card where possible.
     pub gpu: bool,
+    /// The system's id of a microphone. `None` follows Windows.
+    pub microphone: Option<String>,
+    /// Dictate into other programs. The app then stays in the tray.
+    pub dictation: bool,
+    /// Such as "Ctrl+Alt+KeyD".
+    pub shortcut: String,
+    /// Listen only while the shortcut is held, instead of until the next press.
+    pub hold: bool,
 }
 
 impl Default for Settings {
@@ -45,6 +54,10 @@ impl Default for Settings {
             tier: None,
             language: None,
             gpu: true,
+            microphone: None,
+            dictation: false,
+            shortcut: "Ctrl+Alt+KeyD".into(),
+            hold: false,
         }
     }
 }
@@ -63,7 +76,7 @@ impl Document for Settings {
         if !self.language.as_deref().is_none_or(is_code) {
             return Err("the language is not a language code".into());
         }
-        Ok(())
+        dictation::parse(&self.shortcut).map(drop)
     }
 }
 
@@ -80,14 +93,17 @@ mod tests {
         let json = serde_json::to_string(&settings).unwrap();
         assert_eq!(
             json,
-            r#"{"version":1,"theme":"dark","tier":null,"language":null,"gpu":true}"#
+            concat!(
+                r#"{"version":1,"theme":"dark","tier":null,"language":null,"gpu":true,"#,
+                r#""microphone":null,"dictation":false,"shortcut":"Ctrl+Alt+KeyD","hold":false}"#
+            )
         );
     }
 
     #[test]
     fn settings_from_version_0_1_still_load() {
         let old: Settings = serde_json::from_str(r#"{"version":1,"theme":"dark"}"#).unwrap();
-        assert!(old.gpu && old.tier.is_none());
+        assert!(old.gpu && old.tier.is_none() && !old.dictation);
         assert_eq!(old.validate(), Ok(()));
     }
 

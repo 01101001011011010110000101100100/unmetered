@@ -27,6 +27,8 @@ const AUDIBLE: u16 = 100;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Problem {
     NoMicrophone,
+    /// The microphone chosen in the settings is missing.
+    NotConnected,
     Denied,
     Busy,
     /// Unplugged, turned off, or taken away by Windows.
@@ -40,6 +42,10 @@ impl Problem {
     fn explain(self) -> &'static str {
         match self {
             Self::NoMicrophone => "No microphone was found. Connect one and try again.",
+            Self::NotConnected => {
+                "The microphone chosen in Settings is not connected. Connect it, or choose \
+                 another one."
+            }
             Self::Denied => {
                 "Windows does not let this app use the microphone. Allow desktop apps in \
                  Windows Settings, under Privacy & security, Microphone."
@@ -62,25 +68,23 @@ pub trait Source {
     fn read(&mut self, out: &mut Vec<i16>) -> Result<(), Problem>;
 }
 
-pub type Open = fn() -> Result<Box<dyn Source>, Problem>;
-
 #[derive(Serialize, Clone, Debug)]
 pub struct Status {
     /// `None` when nothing is being recorded.
-    recording: Option<Recording>,
+    pub recording: Option<Recording>,
     /// Why the last recording ended by itself.
-    notice: Option<String>,
+    pub notice: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
-struct Recording {
-    microphone: String,
-    elapsed_ms: u64,
+pub struct Recording {
+    pub microphone: String,
+    pub elapsed_ms: u64,
     /// Loudness since the last request, from 0 to 1.
-    level: f32,
+    pub level: f32,
     /// False while there has been nothing but silence.
-    heard: bool,
+    pub heard: bool,
 }
 
 /// Cheap to clone; all clones share the same state.
@@ -117,7 +121,7 @@ impl Recorder {
     pub fn start(
         &self,
         path: PathBuf,
-        open: Open,
+        open: impl FnOnce() -> Result<Box<dyn Source>, Problem> + Send + 'static,
         finished: impl FnOnce(Option<u64>) + Send + 'static,
     ) -> Result<(), String> {
         // Held until the thread is known, so it cannot end before that.
@@ -336,7 +340,11 @@ mod tests {
         }))
     }
 
-    fn start(recorder: &Recorder, path: &Path, open: Open) -> mpsc::Receiver<Option<u64>> {
+    fn start(
+        recorder: &Recorder,
+        path: &Path,
+        open: fn() -> Result<Box<dyn Source>, Problem>,
+    ) -> mpsc::Receiver<Option<u64>> {
         let (send, receive) = mpsc::channel();
         let finished = move |length| {
             let _ = send.send(length);
