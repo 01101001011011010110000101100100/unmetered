@@ -18,7 +18,7 @@ No accounts · no uploads · no daily limits · no tracking.
 
 [**Desktop apps**](#desktop-apps) ·
 [**Chrome extensions**](#chrome-extensions) ·
-[**Website**](https://01101001011011010110000101100100.github.io/unmetered/) ·
+[**Website**](https://unmeteredlabs.com/) ·
 [**Download**](https://github.com/01101001011011010110000101100100/unmetered/releases/latest) ·
 [**Privacy**](#privacy) ·
 [**Build from source**](#build-from-source)
@@ -129,7 +129,7 @@ Privacy policies: [Transcribe](apps/transcribe/release/PRIVACY.txt) ·
 [Inspect](apps/inspect/release/PRIVACY.md) ·
 [PDF](apps/pdf/release/PRIVACY.md) · [Focus](apps/focus/release/PRIVACY.md).
 The same policies are published as web pages in [`site/privacy/`](site/privacy/)
-(`<pages-url>/privacy/tables.html`, `inspect.html`, `pdf.html`, `focus.html`,
+(`https://unmeteredlabs.com/privacy/tables.html`, `inspect.html`, `pdf.html`, `focus.html`,
 `transcribe.html`); use those URLs as the privacy policy link in each Chrome Web
 Store listing. Keep the text and HTML versions in step when either changes.
 
@@ -206,7 +206,7 @@ packages/
   ui/              Shared React components and theme helpers
   design-tokens/   Shared colors, spacing and type tokens
 scripts/           Maintainer tools (icon generation)
-site/              Landing page (static, deployed to GitHub Pages)
+site/              Website, unmeteredlabs.com (static, deployed to GitHub Pages)
 .github/workflows/ CI, Pages deploy, and tagged releases
 ```
 
@@ -233,10 +233,23 @@ each app's `release/THIRD_PARTY_LICENSES` file.
 </details>
 
 <details>
-<summary><b>Landing page and releases</b></summary>
+<summary><b>Website and releases</b></summary>
 
-`site/index.html` is a single static page with no build step and no
-third-party requests. Preview it with `python -m http.server -d site`.
+`site/` is plain HTML with no build step and no third-party requests. Preview it
+with `python -m http.server -d site`.
+
+- `index.html`: the home page, with every product grouped by type.
+- `<product>/index.html`: one page per product, for example `tables/`.
+- `privacy/<product>.html`: the privacy policies. Store listings link to them, so
+  do not change these addresses.
+- `assets/site.css`, `site.js`, `theme.js` and `icons.svg`: shared by all pages.
+  The privacy pages use `doc.css` and `doc.js`.
+
+To add a product: copy a page of the same type, add its 128 px or larger icon as
+`assets/<product>.webp`, and add it to the home page (card, count, hero icon), the
+footer of each page, "More from Unmetered Labs" and `privacy/index.html`. A new
+type of product, such as a website, gets its own group on the home page.
+
 `.github/workflows/pages.yml` publishes `site/` on every push to `master` that
 changes it (enable once under **Settings → Pages → Source: GitHub Actions**).
 

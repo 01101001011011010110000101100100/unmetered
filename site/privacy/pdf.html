@@ -10,29 +10,24 @@
     />
     <link rel="icon" href="../assets/mark.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="../assets/doc.css" />
-    <script>
-      (function () {
-        try {
-          var t = localStorage.getItem("unmetered-site-theme");
-          document.documentElement.dataset.theme =
-            t ||
-            (matchMedia("(prefers-color-scheme: light)").matches
-              ? "light"
-              : "dark");
-        } catch (e) {}
-      })();
-    </script>
+    <script src="../assets/theme.js"></script>
   </head>
   <body>
     <header class="nav">
       <div class="wrap">
-        <a class="brand" href="../index.html"
+        <a class="brand" href="../"
           ><img src="../assets/mark.svg" alt="" />Unmetered Labs</a
         >
         <nav class="nav-right" aria-label="Site">
-          <a href="index.html">Privacy</a>
-          <a class="hide-sm" href="../index.html#extensions">Extensions</a>
-          <a class="hide-sm" href="#" data-repo hidden>GitHub</a>
+          <a href="./">Privacy</a>
+          <a class="hide-sm" href="../#apps">Apps</a>
+          <a class="hide-sm" href="../#extensions">Extensions</a>
+          <a
+            class="hide-sm"
+            href="https://github.com/01101001011011010110000101100100/unmetered"
+            rel="noopener"
+            >GitHub</a
+          >
           <button
             class="icon-btn"
             id="theme"
@@ -163,9 +158,12 @@
         <p>
           Questions about this policy or the extension? Open an issue in the
           project's
-          <a href="#" data-repo="/issues" hidden>GitHub repository</a
-          ><span data-no-repo>GitHub repository</span>. The source code is
-          public, so you can also check exactly what the extension does.
+          <a
+            href="https://github.com/01101001011011010110000101100100/unmetered/issues"
+            rel="noopener"
+            >GitHub repository</a
+          >. The source code is public, so you can also check exactly what the
+          extension does.
         </p>
         <h2 id="changes">Changes to this policy</h2>
         <p>
@@ -178,8 +176,7 @@
       <div class="wrap">
         <span>Unmetered Labs · Good software. No strings attached.</span>
         <span
-          ><a href="index.html">All privacy policies</a> ·
-          <a href="../index.html">Home</a></span
+          ><a href="./">All privacy policies</a> · <a href="../">Home</a></span
         >
       </div>
     </footer>
