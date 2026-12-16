@@ -6,15 +6,18 @@
 
 ### Good software. No strings attached.
 
-Free, open-source browser extensions that do the "Pro" thing, entirely on
-your device.<br />
+If your own computer can do it, you shouldn't have to pay for it.<br />
+Free, open-source desktop apps and browser extensions that run on your device.<br />
 No accounts · no uploads · no daily limits · no tracking.
 
 [![CI](https://github.com/01101001011011010110000101100100/unmetered/actions/workflows/ci.yml/badge.svg)](https://github.com/01101001011011010110000101100100/unmetered/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/01101001011011010110000101100100/unmetered?color=a3e635&labelColor=101217)](https://github.com/01101001011011010110000101100100/unmetered/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-a3e635?labelColor=101217)](LICENSE)
+![Windows](https://img.shields.io/badge/desktop-Windows-a3e635?labelColor=101217)
 ![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-a3e635?labelColor=101217)
 
+[**Desktop apps**](#desktop-apps) ·
+[**Chrome extensions**](#chrome-extensions) ·
 [**Website**](https://01101001011011010110000101100100.github.io/unmetered/) ·
 [**Download**](https://github.com/01101001011011010110000101100100/unmetered/releases/latest) ·
 [**Privacy**](#privacy) ·
@@ -24,7 +27,40 @@ No accounts · no uploads · no daily limits · no tracking.
 
 ---
 
-## The extensions
+|     | Desktop apps | Chrome extensions |
+| --- | --- | --- |
+| **For** | Work that needs your whole PC | Work inside your browser |
+| **Products** | [Transcribe](apps/transcribe/README.md) | [Tables](apps/tables/README.md) · [Inspect](apps/inspect/README.md) · [PDF](apps/pdf/README.md) · [Focus](apps/focus/README.md) |
+| **Runs on** | Windows | Chrome 121 or newer |
+| **Status** | Early version, 0.1.0 | Version 1.0.1, **coming soon to the Chrome Web Store** |
+
+## Desktop apps
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="apps/transcribe/src-tauri/icons/icon.png" width="72" height="72" align="left" alt="" />
+      <h3>Unmetered Transcribe</h3>
+      <p>Turns speech into text on your PC, offline. Add audio, video or voice messages, or record your microphone. Search, play and correct the text, then save it as TXT, SRT or VTT. Or dictate straight into other apps with <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd>.</p>
+      <p>Three Whisper speech models to choose from, from fast to most accurate. A graphics card makes it faster but is not needed.</p>
+      <p><sub><b>Internet</b> only to download a speech model, when you ask for it</sub><br />
+      <a href="apps/transcribe/README.md">Read more →</a></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="apps/transcribe/assets/screenshot.png" alt="The Transcribe window with a list of transcribed files" />
+    </td>
+  </tr>
+</table>
+
+> [!NOTE]
+> Transcribe is an early version. Its installer will be on the
+> [releases page](https://github.com/01101001011011010110000101100100/unmetered/releases) after the last
+> tests. Until then, [build it from source](apps/transcribe/README.md#develop).
+
+## Chrome extensions
+
+**Coming soon to the Chrome Web Store.** You can already install them by hand,
+as described [below](#install-an-extension).
 
 <table>
   <tr>
@@ -66,9 +102,7 @@ No accounts · no uploads · no daily limits · no tracking.
 > automatically, awaiting manual testing in Chrome before Chrome Web Store
 > submission. Until then, install them from a release zip or from source.
 
-## Install
-
-**From a release (quickest)**
+### Install an extension
 
 1. Download the zip for the extension you want from the
    [latest release](https://github.com/01101001011011010110000101100100/unmetered/releases/latest)
@@ -83,21 +117,26 @@ Chrome 121 or newer is required.
 
 | | |
 | --- | --- |
-| 🖥️ **On-device** | Your data is processed in the browser. No backend, no account, no analytics, ads or affiliate code. |
+| 🖥️ **On-device** | Your data is processed on your computer. No backend, no account, no analytics, ads or affiliate code. |
+| 🎙️ **Nothing overheard** | Transcribe uses the microphone only while you record or dictate, and shows it. Audio and text never leave the PC. |
 | 👆 **Only when asked** | Tables and Inspect read a page **only after you click** their toolbar button (`activeTab`). Neither has blanket access to all websites. |
 | 🔒 **No permissions** | PDF requests no permissions at all, and its page blocks every network request. |
 | 🚫 **Built-in blocking** | Focus blocks sites with Chrome's own rule engine (`declarativeNetRequest`) and uses `webNavigation` only to show its blocked page. No host access, no page content, no network requests; lists, schedules and stats never leave the device. |
-| 📦 **All code bundled** | No CDN scripts, no `eval`, no code downloaded later. |
+| 📦 **All code bundled** | No CDN scripts, no `eval`, no code downloaded later. Speech models are data, and checked before use. |
 
-Privacy policies: [Tables](apps/tables/release/PRIVACY.md) ·
+Privacy policies: [Transcribe](apps/transcribe/release/PRIVACY.txt) ·
+[Tables](apps/tables/release/PRIVACY.md) ·
 [Inspect](apps/inspect/release/PRIVACY.md) ·
 [PDF](apps/pdf/release/PRIVACY.md) · [Focus](apps/focus/release/PRIVACY.md).
 The same policies are published as web pages in [`site/privacy/`](site/privacy/)
-(`<pages-url>/privacy/tables.html`, `inspect.html`, `pdf.html`, `focus.html`);
-use those URLs as the privacy policy link in each Chrome Web Store listing.
-Keep the Markdown and HTML versions in step when either changes.
+(`<pages-url>/privacy/tables.html`, `inspect.html`, `pdf.html`, `focus.html`,
+`transcribe.html`); use those URLs as the privacy policy link in each Chrome Web
+Store listing. Keep the text and HTML versions in step when either changes.
 
 ## Build from source
+
+This builds the extensions. For Transcribe, which also needs Rust, see
+[its README](apps/transcribe/README.md#develop).
 
 You need [Node.js 24.20.0](https://nodejs.org/) and
 [pnpm 11.25.0](https://pnpm.io/installation) (`corepack enable` sets up the
@@ -122,6 +161,7 @@ pnpm format:check      # Prettier
 pnpm typecheck         # TypeScript (every app)
 pnpm test              # Vitest unit tests (every app)
 pnpm build             # Production builds → apps/<app>/.output/chrome-mv3
+cargo test --workspace # Rust tests (desktop apps)
 
 pnpm --filter @unmetered/<app> dev    # Dev build with reload (tables | inspect | pdf | focus)
 pnpm --filter @unmetered/<app> zip    # Store ZIP → apps/<app>/.output/*.zip
@@ -138,7 +178,7 @@ The end-to-end tests need a build and Playwright's Chromium, installed once with
 <details>
 <summary><b>Icons</b></summary>
 
-Each app's icon artwork lives in `apps/<app>/assets/icon.png` (512 px,
+Each extension's icon artwork lives in `apps/<app>/assets/icon.png` (512 px,
 transparent). `python -I scripts/icons.py` regenerates the toolbar and store
 sizes in `public/icon/` and the landing-page WebP from it; pass
 `<app>=<image>` to import new artwork. It needs Pillow and is a maintainer
@@ -151,6 +191,7 @@ tool only, not part of any bundle.
 
 ```
 apps/
+  transcribe/ Unmetered Transcribe desktop app (Tauri; src-tauri/ is the Rust part)
   tables/     Unmetered Tables extension
   inspect/    Unmetered Inspect extension
   pdf/        Unmetered PDF extension
@@ -160,6 +201,7 @@ apps/
     tests/         Vitest tests (fixtures are generated, never real user data)
     e2e/           Playwright tests that load the production build
     release/       Privacy policy and third-party licenses
+crates/            Rust code of the desktop apps, including the speech engine
 packages/
   ui/              Shared React components and theme helpers
   design-tokens/   Shared colors, spacing and type tokens
@@ -173,15 +215,17 @@ site/              Landing page (static, deployed to GitHub Pages)
 <details>
 <summary><b>Stack and engineering rules</b></summary>
 
-pnpm workspace · [WXT](https://wxt.dev) (Manifest V3) · React 19 ·
+Extensions: [WXT](https://wxt.dev) (Manifest V3). Desktop apps:
+[Tauri 2](https://tauri.app), Rust and [whisper.cpp](https://github.com/ggml-org/whisper.cpp).
+Both: pnpm workspace · React 19 ·
 TypeScript (strict) · Tailwind CSS 4 · Radix primitives · Vitest · Playwright.
 Dependency versions are pinned and locked; third-party licenses are listed in
-each app's `release/THIRD_PARTY_LICENSES.md`.
+each app's `release/THIRD_PARTY_LICENSES` file.
 
-- One clear purpose per extension, with the narrowest permissions it can work
+- One clear purpose per app or extension, with the narrowest permissions it can work
   with, each justified.
 - Process user content on the device. No remote code, no hidden network
-  requests, no analytics.
+  requests, no analytics. Desktop apps download only what the user asks for.
 - Treat page content and files as untrusted. Pure logic lives in `src/core/`
   with tests for empty, malformed, huge and hostile input.
 - Explain real limits in the UI instead of failing silently.
@@ -205,4 +249,4 @@ release.
 ## License
 
 [MIT](LICENSE) © 2026 Unmetered Labs. Bundled third-party code keeps its own
-license; see each app's `release/THIRD_PARTY_LICENSES.md`.
+license; see each app's `release/THIRD_PARTY_LICENSES` file.
