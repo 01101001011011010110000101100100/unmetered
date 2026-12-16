@@ -2,14 +2,14 @@
 
 Copy-paste ready. Verify field limits in the developer dashboard before submitting.
 
-| Field | Value / file |
-|---|---|
-| Store title | Unmetered Inspect – CSS, Colors, Fonts & Assets |
-| Category | Developer Tools |
-| Extension icon (128 × 128) | `icon-128.png` (same file as `public/icon/128.png`: 96 px art, 16 px margin) |
-| Screenshots (1280 × 800) | `screenshot-1.png` … `screenshot-5.png`, in this order |
-| Small promo tile (440 × 280) | `promo-small.png` |
-| Marquee promo tile (1400 × 560) | `promo-marquee.png` |
+| Field                           | Value / file                                                                 |
+| ------------------------------- | ---------------------------------------------------------------------------- |
+| Store title                     | Unmetered Inspect – CSS, Colors, Fonts & Assets                              |
+| Category                        | Developer Tools                                                              |
+| Extension icon (128 × 128)      | `icon-128.png` (same file as `public/icon/128.png`: 96 px art, 16 px margin) |
+| Screenshots (1280 × 800)        | `screenshot-1.png` … `screenshot-5.png`, in this order                       |
+| Small promo tile (440 × 280)    | `promo-small.png`                                                            |
+| Marquee promo tile (1400 × 560) | `promo-marquee.png`                                                          |
 
 ## Short description (113 / 132 characters)
 
