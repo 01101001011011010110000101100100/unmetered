@@ -90,20 +90,23 @@ impl Engine {
         Ok(())
     }
 
-    fn run(&mut self, samples: &[f32], start_ms: u64, end_ms: u64) -> Result<(), Failure> {
-        let mut samples = Cow::Borrowed(samples);
-        if samples.len() < MIN_SAMPLES {
-            samples.to_mut().resize(MIN_SAMPLES, 0.0);
+    /// Sends what `samples` seem to say, without settling on it.
+    pub fn preview(&mut self, samples: &[f32]) -> Result<(), Failure> {
+        let samples = padded(samples);
+        self.state
+            .full(params(self.language.as_deref(), self.threads), &samples)
+            .map_err(|_| Failure::Engine)?;
+        let mut text = String::new();
+        for segment in self.state.as_iter() {
+            text.push_str(&segment.to_str_lossy().map_err(|_| Failure::Engine)?);
         }
-        let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-        params.set_language(self.language.as_deref());
-        params.set_n_threads(self.threads);
-        // Leaves out descriptions of sounds such as "[MUSIC]".
-        params.set_suppress_nst(true);
-        params.set_print_progress(false);
-        params.set_print_realtime(false);
-        params.set_print_timestamps(false);
-        params.set_print_special(false);
+        send(&Event::Preview { text });
+        Ok(())
+    }
+
+    fn run(&mut self, samples: &[f32], start_ms: u64, end_ms: u64) -> Result<(), Failure> {
+        let samples = padded(samples);
+        let mut params = params(self.language.as_deref(), self.threads);
         // Times arrive in units of 10 ms, counted from the start of the chunk.
         let time = move |t: i64| (start_ms + u64::try_from(t).unwrap_or(0) * 10).min(end_ms);
         params.set_segment_callback_safe_lossy(move |s: whisper_rs::SegmentCallbackData| {
@@ -139,6 +142,27 @@ impl Engine {
         }
         Ok(())
     }
+}
+
+fn padded(samples: &[f32]) -> Cow<'_, [f32]> {
+    let mut samples = Cow::Borrowed(samples);
+    if samples.len() < MIN_SAMPLES {
+        samples.to_mut().resize(MIN_SAMPLES, 0.0);
+    }
+    samples
+}
+
+fn params(language: Option<&str>, threads: i32) -> FullParams<'_, 'static> {
+    let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+    params.set_language(language);
+    params.set_n_threads(threads);
+    // Leaves out descriptions of sounds such as "[MUSIC]".
+    params.set_suppress_nst(true);
+    params.set_print_progress(false);
+    params.set_print_realtime(false);
+    params.set_print_timestamps(false);
+    params.set_print_special(false);
+    params
 }
 
 #[cfg(feature = "vulkan")]

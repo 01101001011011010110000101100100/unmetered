@@ -49,8 +49,8 @@ test.afterEach(async () => {
   await data.remove();
 });
 
-async function open() {
-  running = await launch(data.dir, env());
+async function open(extra?: Record<string, string>) {
+  running = await launch(data.dir, { ...env(), ...extra });
   return running.page;
 }
 
@@ -98,7 +98,8 @@ test("dictated text is inserted and its sound deleted", async () => {
 
   await shortcut("down");
   await expect(overlay.getByText(/^Listening 0:0/)).toBeVisible();
-  await expect(overlay.getByText("Esc cancels")).toBeVisible();
+  // The second word is a guess, which the final text replaces.
+  await expect(overlay.getByText("Recorded worlds")).toBeVisible();
   await overlay.screenshot({ path: `${SHOTS}/overlay-listening.png` });
   await shortcut("up"); // means nothing in this mode
   await expect(overlay.getByText(/^Listening 0:01/)).toBeVisible();
@@ -116,11 +117,15 @@ test("dictated text is inserted and its sound deleted", async () => {
 test("holding works, and cancelling inserts nothing", async () => {
   const page = await open();
   const overlay = await turnOn(page);
+  await page.getByRole("switch", { name: "Show words while I speak" }).click();
+  await expect.poll(() => saved().live_words).toBe(false);
   await page.getByLabel("How it listens").selectOption("hold");
   await expect.poll(() => saved().hold).toBe(true);
 
   await shortcut("down");
   await expect(overlay.getByText(/^Listening/)).toBeVisible();
+  await expect(overlay.getByText("Esc cancels")).toBeVisible();
+  await expect(overlay.getByText("Recorded")).toHaveCount(0);
   await overlay.getByRole("button", { name: "Cancel dictation" }).click();
   await expect(overlay.getByText(/^Listening/)).toHaveCount(0);
   expect(existsSync(file("inserted.txt"))).toBe(false);
@@ -130,6 +135,25 @@ test("holding works, and cancelling inserts nothing", async () => {
   await expect(overlay.getByText(/^Listening/)).toBeVisible();
   await shortcut("up");
   await expect(overlay.getByText("Inserted 2 words")).toBeVisible();
+});
+
+test("the bar says so when there may be no text field", async () => {
+  for (const [field, title, detail] of [
+    ["other", "Copied. Press Ctrl+V to paste it", "Recorded words."],
+    ["unknown", "Pasted 2 words", "Not there?"],
+  ] as const) {
+    const page = await open({ UNMETERED_TEST_FIELD: field });
+    const overlay = await (field === "other" ? turnOn(page) : overlayOf(page));
+    await shortcut("down");
+    await expect(overlay.getByText(/^Listening/)).toBeVisible();
+    await shortcut("down");
+    await expect(overlay.getByText(title)).toBeVisible();
+    await expect(overlay.getByText(detail)).toBeVisible();
+    await overlay.screenshot({ path: `${SHOTS}/overlay-${field}.png` });
+    await overlay.getByRole("button", { name: "Close" }).click();
+    await expect(overlay.getByText(title)).toHaveCount(0);
+    await running?.close();
+  }
 });
 
 test("problems are shown on the bar and can be closed", async () => {

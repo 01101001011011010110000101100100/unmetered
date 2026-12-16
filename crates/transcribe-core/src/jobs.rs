@@ -376,6 +376,8 @@ impl Jobs {
             media: path,
             language: options.language.clone(),
             threads: threads(),
+            live: false,
+            preview: false,
         };
         let result = run_with_fallback(
             &self.engines,
@@ -415,7 +417,7 @@ impl Jobs {
             Event::Language { code } => entry.job.language = Some(code),
             Event::Progress { position_ms } => entry.job.position_ms = position_ms,
             Event::Segment(segment) => entry.segments.push(segment),
-            Event::Done | Event::Failed { .. } => {}
+            Event::Preview { .. } | Event::Done | Event::Failed { .. } => {}
         }
     }
 

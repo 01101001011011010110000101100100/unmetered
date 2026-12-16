@@ -96,6 +96,7 @@ test("the theme applies at once and survives a restart", async () => {
     dictation: false,
     shortcut: "Ctrl+Alt+KeyD",
     hold: false,
+    live_words: true,
   });
 
   await running?.close();

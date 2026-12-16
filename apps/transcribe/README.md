@@ -93,11 +93,22 @@ keyboard. Esc cancels. While dictation is on, closing the window leaves the app 
 the tray; Quit is in the tray menu.
 
 The text is pasted into the window that was in front when dictation began, and only
-if it is still in front. The clipboard is restored once that program has read the
+if it is still in front. Before that, the app asks Windows (UI Automation) whether
+the cursor is in a text field. It reads only the kind and state of the focused
+element, never its name or content. If it is clearly not a text field, the text is
+only copied and the bar shows its first words. Some programs, such as consoles, do
+not say; then the bar says "Pasted" instead of "Inserted". The clipboard is restored once that program has read the
 text. Otherwise the text stays on the clipboard. If the clipboard holds something
 that could not be restored, it is left alone, and the text is available from the tray
 menu. The sound is deleted once it has become text. The last text is kept in memory
 only. A dictation ends after 10 minutes.
+
+The speech model is loaded when dictation begins, and finished parts are transcribed
+at pauses while the user still speaks. Nothing is inserted before the end.
+
+With a fast graphics card the bar also shows the latest words during speech, unless
+that is turned off in Settings. They are guesses, repeated at most every 0.6 s, and
+never inserted.
 
 Windows does not let the app insert text into programs that run as administrator.
 

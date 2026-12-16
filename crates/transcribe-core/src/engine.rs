@@ -4,10 +4,10 @@ use std::{
     io,
     io::{BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
-    process::{Child, Command, Stdio},
+    process::{Child, ChildStdin, Command, Stdio},
     sync::{Mutex, MutexGuard, PoisonError},
 };
-use unmetered_transcribe_protocol::{Event, Failure, MAX_LINE_BYTES, Request};
+use unmetered_transcribe_protocol::{END_OF_SOUND, Event, Failure, MAX_LINE_BYTES, Request};
 
 /// The two builds of the engine. The graphics build cannot even start on a PC
 /// without a Vulkan driver, so both are needed.
@@ -27,14 +27,19 @@ pub enum RunError {
     Failed(Failure),
 }
 
-/// Lets another thread stop the engine, also before it has started.
+/// Lets another thread stop the engine or end its input, also before it has
+/// started.
 #[derive(Default)]
 pub struct Canceller(Mutex<Running>);
 
 #[derive(Default)]
 struct Running {
     cancelled: bool,
+    /// A live recording is complete.
+    ended: bool,
     child: Option<Child>,
+    /// Stays open until the engine is done: closing it stops the engine.
+    stdin: Option<ChildStdin>,
 }
 
 impl Canceller {
@@ -43,6 +48,16 @@ impl Canceller {
         running.cancelled = true;
         if let Some(child) = &mut running.child {
             let _ = child.kill(); // fails only if it has already ended
+        }
+    }
+
+    /// Tells the engine that the live recording it reads is complete. Also holds
+    /// for an engine that is started after this one fails.
+    pub fn end_sound(&self) {
+        let mut running = self.lock();
+        running.ended = true;
+        if let Some(stdin) = &mut running.stdin {
+            let _ = send_end(stdin); // fails only if it has already ended
         }
     }
 
@@ -91,7 +106,7 @@ pub fn run(
     canceller: &Canceller,
     mut on_event: impl FnMut(Event),
 ) -> Result<(), RunError> {
-    let (stdin, stdout) = {
+    let stdout = {
         // Held while starting, so a cancel cannot slip in between.
         let mut running = canceller.lock();
         if running.cancelled {
@@ -101,19 +116,29 @@ pub fn run(
             log::error!("starting the speech engine failed: {:?}", e.kind());
             RunError::NotStarted
         })?;
-        let pipes = (child.stdin.take(), child.stdout.take());
+        let stdout = child.stdout.take();
+        let sent = child.stdin.as_mut().is_some_and(|stdin| {
+            send(stdin, request)
+                .and_then(|()| {
+                    if running.ended {
+                        send_end(stdin)
+                    } else {
+                        Ok(())
+                    }
+                })
+                .is_ok()
+        });
+        running.stdin = child.stdin.take();
         running.child = Some(child);
-        pipes
+        stdout.filter(|_| sent)
     };
-    let result = match (stdin, stdout) {
-        // `stdin` stays open until the end: closing it stops the engine.
-        (Some(mut stdin), Some(stdout)) => {
-            send(&mut stdin, request).and_then(|()| read(stdout, &mut on_event))
-        }
-        _ => Err(RunError::Crashed),
+    let result = match stdout {
+        Some(stdout) => read(stdout, &mut on_event),
+        None => Err(RunError::Crashed),
     };
 
     let mut running = canceller.lock();
+    running.stdin = None;
     if let Some(mut child) = running.child.take() {
         // Whatever it is still doing, its result is already known.
         let _ = child.kill();
@@ -142,14 +167,16 @@ fn command(program: &Path) -> Command {
     command
 }
 
-fn send(stdin: &mut impl Write, request: &Request) -> Result<(), RunError> {
-    let mut write = || -> io::Result<()> {
-        let mut line = serde_json::to_vec(request)?;
-        line.push(b'\n');
-        stdin.write_all(&line)?;
-        stdin.flush()
-    };
-    write().map_err(|_| RunError::Crashed)
+fn send(stdin: &mut impl Write, request: &Request) -> io::Result<()> {
+    let mut line = serde_json::to_vec(request)?;
+    line.push(b'\n');
+    stdin.write_all(&line)?;
+    stdin.flush()
+}
+
+fn send_end(stdin: &mut impl Write) -> io::Result<()> {
+    writeln!(stdin, "{END_OF_SOUND}")?;
+    stdin.flush()
 }
 
 fn read(stdout: impl Read, on_event: &mut impl FnMut(Event)) -> Result<(), RunError> {

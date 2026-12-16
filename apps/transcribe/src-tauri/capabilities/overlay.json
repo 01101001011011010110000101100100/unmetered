@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "overlay",
-  "description": "The dictation bar hears what to show and can be closed. It never receives the dictated text",
+  "description": "The dictation bar hears what to show and can be closed. It receives the latest words during a dictation, unless turned off, and the first words of a text that was copied instead of inserted",
   "windows": ["overlay"],
   "permissions": [
     "allow-close-overlay",

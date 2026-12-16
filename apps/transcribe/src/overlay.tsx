@@ -1,5 +1,6 @@
-/** The small bar shown while dictating. It never takes the keyboard focus and
- * never receives the text. Always dark, as it floats over other programs. */
+/** The small bar shown while dictating. It never takes the keyboard focus. It
+ * shows the latest words during a dictation, and the first ones when the text was
+ * only copied. Always dark, as it floats over other programs. */
 import { recordSuccessfulUse } from "@unmetered/ui/support-state";
 import { Check, CircleAlert, ClipboardCheck, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -28,6 +29,8 @@ function Overlay() {
 
   if (!view || view.phase === "hidden") return null;
   const { icon, title, detail } = describe(view, levels);
+  const words =
+    view.phase === "listening" || view.phase === "writing" ? view.words : "";
   return (
     <div className="bar">
       <span className="icon" data-phase={view.phase} aria-hidden="true">
@@ -35,9 +38,15 @@ function Overlay() {
       </span>
       <div className="min-w-0 flex-1">
         <p className="tabular title">{title}</p>
-        <p className="detail">{detail}</p>
+        {words ? (
+          <div className="words">
+            <p>{words}</p>
+          </div>
+        ) : (
+          <p className="detail">{detail}</p>
+        )}
       </div>
-      {view.phase !== "inserted" && (
+      {!(view.phase === "inserted" && view.sure) && (
         <button
           type="button"
           aria-label={
@@ -85,14 +94,18 @@ function describe(
       return {
         icon: <Check />,
         // Some languages do not put spaces between words.
-        title: view.words > 1 ? `Inserted ${view.words} words` : "Inserted",
-        detail: view.program ?? "",
+        title:
+          (view.sure ? "Inserted" : "Pasted") +
+          (view.words > 1 ? ` ${view.words} words` : ""),
+        detail: view.sure
+          ? (view.program ?? "")
+          : "Not there? Right-click the tray icon to copy it",
       };
     case "copied":
       return {
         icon: <ClipboardCheck />,
-        title: "Text copied instead",
-        detail: "Press Ctrl+V where you want it",
+        title: "Copied. Press Ctrl+V to paste it",
+        detail: view.start,
       };
     case "problem":
       return {

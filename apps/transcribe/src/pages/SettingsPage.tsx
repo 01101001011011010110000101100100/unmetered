@@ -109,6 +109,17 @@ export function SettingsPage({
             <option value="hold">Only while I hold the keys</option>
           </Select>
         </SettingRow>
+        <SettingRow
+          title="Show words while I speak"
+          htmlFor="live-words"
+          description="They appear on the dictation bar and can change until you finish. Needs a fast graphics card, and uses it more."
+        >
+          <Switch
+            id="live-words"
+            checked={settings.live_words}
+            onCheckedChange={(live_words) => dictate({ live_words })}
+          />
+        </SettingRow>
         {problem && (
           <p role="alert" className="py-3 text-[12.5px] text-danger">
             Dictation is not working now. {problem}

@@ -4,12 +4,19 @@
 //! simply ending this process.
 
 mod audio;
+mod live;
 mod media;
 mod speech;
 
 use audio::{Chunker, SAMPLE_RATE};
-use std::io::{self, BufRead, Write};
-use unmetered_transcribe_protocol::{Event, Failure, Request};
+use std::{
+    io::{self, BufRead, Write},
+    sync::atomic::{AtomicBool, Ordering::Relaxed},
+};
+use unmetered_transcribe_protocol::{END_OF_SOUND, Event, Failure, Request};
+
+/// A live recording is complete.
+static ENDED: AtomicBool = AtomicBool::new(false);
 
 fn main() {
     let mut line = String::new();
@@ -23,8 +30,12 @@ fn main() {
         std::process::exit(2);
     };
     std::thread::spawn(|| {
-        // Returns when the app closes the pipe or ends.
-        let _ = io::copy(&mut io::stdin().lock(), &mut io::sink());
+        // Ends when the app closes the pipe or ends itself.
+        for line in io::stdin().lock().lines().map_while(Result::ok) {
+            if line == END_OF_SOUND {
+                ENDED.store(true, Relaxed);
+            }
+        }
         std::process::exit(0);
     });
     let last = match run(&request) {
@@ -38,13 +49,15 @@ fn main() {
 
 fn run(request: &Request) -> Result<(), Failure> {
     speech::check_processor()?;
+    if request.live {
+        let mut speech = speech::Engine::load(request)?;
+        started(&speech, None);
+        return live::run(&request.media, &mut speech, &ENDED, request.preview);
+    }
     // Before the model, so that an unusable file fails at once.
     let mut media = media::Reader::open(&request.media)?;
     let mut speech = speech::Engine::load(request)?;
-    send(&Event::Started {
-        gpu: speech.gpu().map(str::to_owned),
-        duration_ms: media.duration_ms(),
-    });
+    started(&speech, media.duration_ms());
 
     let mut chunks = Chunker::default();
     while let Some(chunk) = chunks.next(|out| media.read(out))? {
@@ -52,6 +65,13 @@ fn run(request: &Request) -> Result<(), Failure> {
         speech.transcribe(chunk.samples, start_ms)?;
     }
     Ok(())
+}
+
+fn started(speech: &speech::Engine, duration_ms: Option<u64>) {
+    send(&Event::Started {
+        gpu: speech.gpu().map(str::to_owned),
+        duration_ms,
+    });
 }
 
 fn send(event: &Event) {

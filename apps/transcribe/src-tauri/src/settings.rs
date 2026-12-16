@@ -44,6 +44,8 @@ pub struct Settings {
     pub shortcut: String,
     /// Listen only while the shortcut is held, instead of until the next press.
     pub hold: bool,
+    /// Show the words on the bar while the user speaks.
+    pub live_words: bool,
 }
 
 impl Default for Settings {
@@ -58,6 +60,7 @@ impl Default for Settings {
             dictation: false,
             shortcut: "Ctrl+Alt+KeyD".into(),
             hold: false,
+            live_words: true,
         }
     }
 }
@@ -95,7 +98,7 @@ mod tests {
             json,
             concat!(
                 r#"{"version":1,"theme":"dark","tier":null,"language":null,"gpu":true,"#,
-                r#""microphone":null,"dictation":false,"shortcut":"Ctrl+Alt+KeyD","hold":false}"#
+                r#""microphone":null,"dictation":false,"shortcut":"Ctrl+Alt+KeyD","hold":false,"live_words":true}"#
             )
         );
     }
@@ -103,7 +106,7 @@ mod tests {
     #[test]
     fn settings_from_version_0_1_still_load() {
         let old: Settings = serde_json::from_str(r#"{"version":1,"theme":"dark"}"#).unwrap();
-        assert!(old.gpu && old.tier.is_none() && !old.dictation);
+        assert!(old.gpu && old.tier.is_none() && !old.dictation && old.live_words);
         assert_eq!(old.validate(), Ok(()));
     }
 

@@ -1,5 +1,7 @@
 //! Dictation: listen, turn the speech into text, and hand it to the program
-//! the user was working in. The sound is deleted as soon as the text is there.
+//! the user was working in. The engine works while the user still speaks, so
+//! little is left to do at the end. The sound is deleted as soon as the text is
+//! there.
 
 use crate::{
     engine::{Canceller, Engines, RunError, run_with_fallback},
@@ -40,13 +42,22 @@ pub enum View {
         level: f32,
         /// Nothing has been heard for a while.
         silent: bool,
+        /// The latest words. They can still change.
+        words: String,
     },
-    Writing,
+    Writing {
+        words: String,
+    },
     Inserted {
         words: usize,
+        /// The cursor was seen to be in a text field.
+        sure: bool,
     },
     /// Not inserted, but ready for Ctrl+V.
-    Copied,
+    Copied {
+        /// The first words, so the user knows what will be pasted.
+        start: String,
+    },
     Problem {
         message: String,
     },
@@ -55,9 +66,41 @@ pub enum View {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Delivery {
     Inserted,
+    /// The program took the text, but may have no text field for it.
+    Pasted,
     Copied,
     /// Neither worked, or it is not known. The text can still be copied later.
     Unknown,
+}
+
+/// What the engine has understood so far.
+#[derive(Default)]
+struct Heard {
+    settled: String,
+    /// What comes after that, as a guess.
+    preview: String,
+    /// Keep the words from the bar.
+    hidden: bool,
+}
+
+impl Heard {
+    fn add(&mut self, event: Event) {
+        match event {
+            Event::Segment(segment) => {
+                self.settled.push_str(&segment.text);
+                self.preview.clear();
+            }
+            Event::Preview { text } => self.preview = text,
+            _ => {}
+        }
+    }
+
+    fn words(&self) -> String {
+        if self.hidden {
+            return String::new();
+        }
+        end_of(&format!("{}{}", self.settled, self.preview))
+    }
 }
 
 /// The parts that belong to the app's windows.
@@ -117,11 +160,13 @@ impl Dictation {
     }
 
     /// Starts listening for text that goes to `target`. Does nothing while a
-    /// dictation is running. Never blocks.
+    /// dictation is running. Never blocks. `live_words` shows the words while the
+    /// user speaks.
     pub fn start(
         &self,
         target: isize,
         options: Result<Options, String>,
+        live_words: bool,
         open: impl FnOnce() -> Result<Box<dyn Source>, Problem> + Send + 'static,
     ) {
         let mut state = self.lock();
@@ -137,8 +182,9 @@ impl Dictation {
         let spawned = thread::Builder::new()
             .name("dictate".into())
             .spawn(move || {
-                let result = options
-                    .and_then(|options| this.dictate(target, &options, open, &endings, &cancel));
+                let result = options.and_then(|options| {
+                    this.dictate(target, &options, live_words, open, &endings, &cancel)
+                });
                 this.end(target, count, result);
             });
         if spawned.is_err() {
@@ -185,6 +231,7 @@ impl Dictation {
         &self,
         target: isize,
         options: &Options,
+        live_words: bool,
         open: impl FnOnce() -> Result<Box<dyn Source>, Problem> + Send + 'static,
         endings: &mpsc::Receiver<Ending>,
         canceller: &Canceller,
@@ -194,34 +241,53 @@ impl Dictation {
         self.recorder.start(sound.0.clone(), open, move |length| {
             let _ = send.send(length);
         })?;
-        let heard = self.listen(target, endings);
-        self.recorder.stop();
-        let length = receive.recv().ok().flatten();
-        let Some(heard) = heard else {
+        let words = Mutex::new(Heard {
+            hidden: !live_words,
+            ..Default::default()
+        });
+        let text = thread::scope(|scope| {
+            let writing = scope.spawn(|| self.write(&sound.0, options, &words, canceller));
+            let heard = self.listen(target, &words, endings);
+            self.recorder.stop();
+            let length = receive.recv().ok().flatten();
+            let problem = match heard {
+                None => None,
+                Some(_) if length.is_none() => {
+                    let notice = self.recorder.status().notice;
+                    Some(notice.unwrap_or_else(|| "Nothing was recorded.".into()))
+                }
+                Some(false) => {
+                    Some("No sound was heard. Check that the microphone is not muted.".into())
+                }
+                Some(true) => {
+                    canceller.end_sound();
+                    let words = lock(&words).words();
+                    self.host.show(target, &View::Writing { words });
+                    return match writing.join().unwrap_or(Err(RunError::Crashed)) {
+                        Err(RunError::Cancelled) => Ok(None),
+                        result => result.map(Some).map_err(|e| explain(e).to_owned()),
+                    };
+                }
+            };
+            // Otherwise the scope would wait forever for more sound.
+            canceller.cancel();
+            problem.map_or(Ok(None), Err)
+        })?;
+        drop(sound);
+        let Some(text) = text else {
             return Ok(View::Hidden);
         };
-        if length.is_none() {
-            let notice = self.recorder.status().notice;
-            return Err(notice.unwrap_or_else(|| "Nothing was recorded.".into()));
-        }
-        if !heard {
-            return Err("No sound was heard. Check that the microphone is not muted.".into());
-        }
-
-        self.host.show(target, &View::Writing);
-        let text = match self.write(&sound.0, options, canceller) {
-            Err(RunError::Cancelled) => return Ok(View::Hidden),
-            result => result.map_err(explain)?,
-        };
-        drop(sound);
         if text.is_empty() {
             return Err("No speech was recognized.".into());
         }
         let words = text.split_whitespace().count();
         self.lock().last_text = Some(text.clone());
         Ok(match self.host.deliver(target, &text) {
-            Delivery::Inserted => View::Inserted { words },
-            Delivery::Copied => View::Copied,
+            Delivery::Inserted => View::Inserted { words, sure: true },
+            Delivery::Pasted => View::Inserted { words, sure: false },
+            Delivery::Copied => View::Copied {
+                start: start_of(&text),
+            },
             Delivery::Unknown => View::Problem {
                 message: "The text may not have arrived. You can copy it from the tray icon."
                     .into(),
@@ -230,7 +296,12 @@ impl Dictation {
     }
 
     /// Returns whether there was any sound, or `None` when cancelled.
-    fn listen(&self, target: isize, endings: &mpsc::Receiver<Ending>) -> Option<bool> {
+    fn listen(
+        &self,
+        target: isize,
+        words: &Mutex<Heard>,
+        endings: &mpsc::Receiver<Ending>,
+    ) -> Option<bool> {
         let began = Instant::now();
         let mut heard = false;
         loop {
@@ -240,6 +311,7 @@ impl Dictation {
                     elapsed_ms: now.elapsed_ms,
                     level: now.level,
                     silent: !heard && now.elapsed_ms > SILENT_AFTER_MS,
+                    words: lock(words).words(),
                 };
                 self.host.show(target, &view);
             } else {
@@ -256,10 +328,12 @@ impl Dictation {
         }
     }
 
+    /// Runs from the start of the recording until shortly after its end.
     fn write(
         &self,
         sound: &Path,
         options: &Options,
+        words: &Mutex<Heard>,
         canceller: &Canceller,
     ) -> Result<String, RunError> {
         let Some(model) = self.models.installed_path(options.tier) else {
@@ -275,29 +349,29 @@ impl Dictation {
             media: sound.to_owned(),
             language: options.language.clone(),
             threads: threads(),
+            live: true,
+            preview: !lock(words).hidden,
         };
-        // `run_with_fallback` borrows two callbacks, and both need the text.
-        let text = std::cell::RefCell::new(String::new());
         run_with_fallback(
             &self.engines,
             options.gpu,
             &request,
             canceller,
-            |_| text.borrow_mut().clear(),
-            |event| {
-                if let Event::Segment(segment) = event {
-                    text.borrow_mut().push_str(&segment.text);
-                }
+            |_| {
+                let mut words = lock(words);
+                words.settled.clear();
+                words.preview.clear();
             },
+            |event| lock(words).add(event),
         )?;
-        Ok(text.into_inner().trim().to_owned())
+        Ok(lock(words).settled.trim().to_owned())
     }
 
     fn end(&self, target: isize, count: u64, result: Result<View, String>) {
         let view = result.unwrap_or_else(|message| View::Problem { message });
         let shown = match view {
             View::Hidden => Duration::ZERO,
-            View::Inserted { .. } => SUCCESS_SHOWN,
+            View::Inserted { sure: true, .. } => SUCCESS_SHOWN,
             _ => PROBLEM_SHOWN,
         };
         {
@@ -317,7 +391,41 @@ impl Dictation {
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+        lock(&self.state)
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// More than fits on the bar, which shows the last lines. The start moves only
+/// once in a while, so that the lines do not shift with every word.
+fn end_of(text: &str) -> String {
+    const STEP: usize = 200;
+    let text = text.trim();
+    let skipped = (text.chars().count() / STEP).saturating_sub(1) * STEP;
+    if skipped == 0 {
+        return text.to_owned();
+    }
+    let from = text.char_indices().nth(skipped).map_or(0, |(at, _)| at);
+    let rest = &text[from..];
+    // Languages without spaces are cut between any two characters.
+    let word = rest
+        .char_indices()
+        .take(40)
+        .find(|(_, c)| c.is_whitespace());
+    word.map_or(rest, |(at, _)| &rest[at..])
+        .trim_start()
+        .to_owned()
+}
+
+/// What fits on one line of the bar.
+fn start_of(text: &str) -> String {
+    const LENGTH: usize = 60;
+    match text.char_indices().nth(LENGTH) {
+        Some((end, _)) => format!("{}…", text[..end].trim_end()),
+        None => text.to_owned(),
     }
 }
 
@@ -411,13 +519,25 @@ mod tests {
     fn speech_reaches_the_window_it_began_in() {
         let setup = Setup::new();
         let (dictation, host) = new(&setup, Delivery::Inserted);
-        dictation.start(7, Ok(options(true)), loud);
-        dictation.start(8, Ok(options(true)), loud); // ignored
+        dictation.start(7, Ok(options(true)), true, loud);
+        dictation.start(8, Ok(options(true)), true, loud); // ignored
         wait(|| listening(&host));
         dictation.finish();
         wait(|| !dictation.is_active());
-        assert_eq!(last(&host), View::Inserted { words: 2 });
-        assert!(host.views.lock().unwrap().contains(&View::Writing));
+        assert_eq!(
+            last(&host),
+            View::Inserted {
+                words: 2,
+                sure: true
+            }
+        );
+        assert!(
+            host.views
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|view| { matches!(view, View::Writing { .. }) })
+        );
         let texts = host.texts.lock().unwrap().clone();
         assert_eq!(texts, [(7, "Recorded words.".to_owned())]);
         assert_eq!(dictation.last_text().as_deref(), Some("Recorded words."));
@@ -426,10 +546,67 @@ mod tests {
     }
 
     #[test]
+    fn a_failing_graphics_card_loses_and_repeats_nothing() {
+        let setup = Setup::new();
+        let (dictation, host) = new(&setup, Delivery::Inserted);
+        let crashes = Options {
+            language: Some("xx".into()),
+            ..options(true)
+        };
+        dictation.start(7, Ok(crashes), true, loud);
+        wait(|| listening(&host));
+        thread::sleep(Duration::from_millis(300));
+        dictation.finish();
+        wait(|| !dictation.is_active());
+        let texts = host.texts.lock().unwrap().clone();
+        assert_eq!(texts, [(7, "Recorded words.".to_owned())]);
+    }
+
+    #[test]
+    fn words_are_shown_while_listening_unless_turned_off() {
+        let setup = Setup::new();
+        for live_words in [true, false] {
+            let (dictation, host) = new(&setup, Delivery::Inserted);
+            dictation.start(7, Ok(options(false)), live_words, loud);
+            let shown = || {
+                matches!(
+                    host.views.lock().unwrap().last(),
+                    Some(View::Listening { words, .. }) if words == "Recorded worlds"
+                )
+            };
+            if live_words {
+                wait(shown);
+            } else {
+                wait(|| listening(&host));
+                thread::sleep(Duration::from_millis(500));
+            }
+            dictation.finish();
+            wait(|| !dictation.is_active());
+            // The guess itself is never inserted.
+            assert_eq!(host.texts.lock().unwrap()[0].1, "Recorded words.");
+            let seen = host.views.lock().unwrap().iter().any(|view| match view {
+                View::Listening { words, .. } | View::Writing { words } => !words.is_empty(),
+                _ => false,
+            });
+            assert_eq!(seen, live_words);
+        }
+    }
+
+    #[test]
+    fn the_bar_gets_only_the_end_of_a_long_text() {
+        assert_eq!(end_of(" Short text. "), "Short text.");
+        let long = "word ".repeat(400);
+        let (one, two) = (end_of(&long[..1500]), end_of(&long[..1520]));
+        assert!(one.len() < 420 && one.starts_with("word"));
+        assert!(two.starts_with(&one)); // the start stays in place
+        assert!(end_of(&"字".repeat(1000)).chars().count() <= 400);
+    }
+
+    #[test]
     fn cancelling_leaves_nothing() {
         let setup = Setup::new();
         let (dictation, host) = new(&setup, Delivery::Inserted);
-        dictation.start(7, Ok(options(false)), loud);
+        dictation.start(7, Ok(options(false)), true, loud);
         wait(|| listening(&host));
         dictation.cancel();
         wait(|| !dictation.is_active());
@@ -446,16 +623,16 @@ mod tests {
             View::Problem { message } => message,
             other => panic!("{other:?}"),
         };
-        dictation.start(7, Err("No model.".into()), loud);
+        dictation.start(7, Err("No model.".into()), true, loud);
         wait(|| !dictation.is_active());
         assert_eq!(problem(), "No model.");
 
-        dictation.start(7, Ok(options(false)), || Err(Problem::NoMicrophone));
+        dictation.start(7, Ok(options(false)), true, || Err(Problem::NoMicrophone));
         wait(|| !dictation.is_active());
         assert!(problem().contains("No microphone"));
 
-        // Silence never reaches the engine, which might invent words.
-        dictation.start(7, Ok(options(false)), muted);
+        // Nothing is written for silence, from which Whisper might invent words.
+        dictation.start(7, Ok(options(false)), true, muted);
         wait(|| matches!(last(&host), View::Listening { elapsed_ms, .. } if elapsed_ms > 0));
         dictation.finish();
         wait(|| !dictation.is_active());
@@ -466,15 +643,36 @@ mod tests {
     #[test]
     fn undelivered_text_can_still_be_copied() {
         let setup = Setup::new();
-        for (delivery, copied) in [(Delivery::Copied, true), (Delivery::Unknown, false)] {
+        let copied = View::Copied {
+            start: "Recorded words.".into(),
+        };
+        let pasted = View::Inserted {
+            words: 2,
+            sure: false,
+        };
+        for (delivery, expected) in [
+            (Delivery::Copied, Some(copied)),
+            (Delivery::Pasted, Some(pasted)),
+            (Delivery::Unknown, None),
+        ] {
             let (dictation, host) = new(&setup, delivery);
-            dictation.start(7, Ok(options(false)), loud);
+            dictation.start(7, Ok(options(false)), true, loud);
             wait(|| listening(&host));
             dictation.finish();
             wait(|| !dictation.is_active());
-            assert_eq!(last(&host) == View::Copied, copied);
+            match expected {
+                Some(view) => assert_eq!(last(&host), view),
+                None => assert!(matches!(last(&host), View::Problem { .. })),
+            }
             assert!(dictation.last_text().is_some());
         }
+    }
+
+    #[test]
+    fn only_the_start_of_a_long_text_is_shown() {
+        assert_eq!(start_of("Grüße"), "Grüße");
+        let start = start_of(&"ü".repeat(61));
+        assert_eq!(start, format!("{}…", "ü".repeat(60)));
     }
 
     #[test]

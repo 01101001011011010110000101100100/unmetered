@@ -30,6 +30,8 @@ export interface DictationOptions {
   shortcut: string;
   /** Listen only while the shortcut is held. */
   hold: boolean;
+  /** Show the words on the bar while the user speaks. */
+  live_words: boolean;
 }
 
 export interface Settings extends Options, DictationOptions {
@@ -51,10 +53,19 @@ export type DictationView = {
   escape: boolean;
 } & (
   | { phase: "hidden" }
-  | { phase: "writing" }
-  | { phase: "copied" }
-  | { phase: "listening"; elapsedMs: number; level: number; silent: boolean }
-  | { phase: "inserted"; words: number }
+  | { phase: "writing"; words: string }
+  /** Holds the first words of the text. */
+  | { phase: "copied"; start: string }
+  | {
+      phase: "listening";
+      elapsedMs: number;
+      level: number;
+      silent: boolean;
+      /** The latest words, which can still change. */
+      words: string;
+    }
+  /** Not `sure` when the program did not say whether it has a text field. */
+  | { phase: "inserted"; words: number; sure: boolean }
   | { phase: "problem"; message: string }
 );
 
@@ -162,8 +173,18 @@ export const getMicrophones = () => invoke<Microphone[]>("get_microphones");
 export const setMicrophone = (id: string | null) =>
   invoke<Settings>("set_microphone", { id });
 /** Rejects when another program already uses the shortcut. */
-export const setDictation = ({ dictation, shortcut, hold }: DictationOptions) =>
-  invoke<Settings>("set_dictation", { enabled: dictation, shortcut, hold });
+export const setDictation = ({
+  dictation,
+  shortcut,
+  hold,
+  live_words,
+}: DictationOptions) =>
+  invoke<Settings>("set_dictation", {
+    enabled: dictation,
+    shortcut,
+    hold,
+    liveWords: live_words,
+  });
 export const onDictation = (handler: (view: DictationView) => void) =>
   listen<DictationView>("dictation", (event) => handler(event.payload));
 export const closeOverlay = () => invoke<void>("close_overlay");

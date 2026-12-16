@@ -20,7 +20,10 @@ use tauri::{
 use tauri_plugin_global_shortcut::{
     Code, GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState,
 };
-use unmetered_desktop_core::insert::{self, InsertError, Outcome};
+use unmetered_desktop_core::{
+    field::{self, Field},
+    insert::{self, InsertError, Outcome},
+};
 use unmetered_transcribe_core::dictation::{Delivery, Host, View};
 
 const OVERLAY: &str = "overlay";
@@ -118,7 +121,7 @@ fn answer(app: &AppHandle, press: Press) {
                 options(&state)
             };
             let open = recording::source(settings.microphone);
-            dictation.start(target, options, open);
+            dictation.start(target, options, settings.live_words, open);
         }
         Press::Up => {
             if settings.hold {
@@ -194,6 +197,7 @@ pub fn set_dictation(
     enabled: bool,
     shortcut: String,
     hold: bool,
+    live_words: bool,
 ) -> Result<Settings, String> {
     parse(&shortcut)?;
     let old = state.settings.get();
@@ -219,6 +223,7 @@ pub fn set_dictation(
         s.dictation = enabled;
         s.shortcut = shortcut;
         s.hold = hold;
+        s.live_words = live_words;
     })
 }
 
@@ -339,7 +344,7 @@ impl Overlay {
 impl Host for Overlay {
     fn show(&self, target: isize, view: &View) {
         let mut shown = self.shown.lock().unwrap_or_else(PoisonError::into_inner);
-        let running = matches!(view, View::Listening { .. } | View::Writing);
+        let running = matches!(view, View::Listening { .. } | View::Writing { .. });
         // Escape is borrowed from other programs only while it is needed.
         if running && shown.escape.is_none() {
             shown.escape = Some(self.app.global_shortcut().register(escape()).is_ok());
@@ -354,6 +359,10 @@ impl Host for Overlay {
         if *view != View::Hidden && (!shown.visible || shown.target != target) {
             shown.target = target;
             shown.program = insert::program_name(target);
+            if running {
+                // Apart, as a slow program must not hold up the bar.
+                thread::spawn(field::prepare);
+            }
         }
         let update = Update {
             view,
@@ -378,19 +387,34 @@ impl Host for Overlay {
         #[cfg(debug_assertions)]
         if let Some(path) = std::env::var_os("UNMETERED_TEST_INSERT") {
             return match std::fs::write(path, text) {
-                Ok(()) => Delivery::Inserted,
+                Ok(()) => match std::env::var("UNMETERED_TEST_FIELD").as_deref() {
+                    Ok("other") => Delivery::Copied,
+                    Ok("unknown") => Delivery::Pasted,
+                    _ => Delivery::Inserted,
+                },
                 Err(_) => Delivery::Unknown,
             };
         }
+        let copy = || insert::copy(text).map_or(Delivery::Unknown, |()| Delivery::Copied);
+        let field = if insert::foreground() == target {
+            field::focused(target)
+        } else {
+            Field::Unknown // `paste` refuses other windows
+        };
+        // Some programs take the text even when they have no place for it.
+        if field == Field::Other {
+            return copy();
+        }
         match insert::paste(target, text) {
-            Ok(Outcome::Pasted) => Delivery::Inserted,
+            Ok(Outcome::Pasted) if field == Field::Text => Delivery::Inserted,
+            Ok(Outcome::Pasted) => Delivery::Pasted,
             Ok(Outcome::LeftOnClipboard) => Delivery::Copied,
             Ok(Outcome::ClipboardTaken) => Delivery::Unknown,
             // It holds something that cannot be put back, so it stays.
             Err(InsertError::Clipboard) => Delivery::Unknown,
             Err(reason) => {
                 log::info!("dictated text was not inserted: {reason:?}");
-                insert::copy(text).map_or(Delivery::Unknown, |()| Delivery::Copied)
+                copy()
             }
         }
     }

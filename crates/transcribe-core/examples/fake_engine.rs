@@ -2,10 +2,14 @@
 //!   say <start ms> <end ms> <text>   language <code>   done
 //!   fail <reason>   crash   wait     nonsense
 //!   gpu-crash, gpu-fail <reason>     only when run from a folder named "gpu"
-//! Real WAV files, made by the recorder, always give the same text.
+//! Real WAV files, made by the recorder, always give the same text. The second
+//! word of a live one comes only after its end, and is previewed before.
 
-use std::io::{BufRead, Write};
-use unmetered_transcribe_protocol::{Event, Request, Segment};
+use std::{
+    io::{BufRead, Write},
+    sync::mpsc,
+};
+use unmetered_transcribe_protocol::{END_OF_SOUND, Event, Request, Segment};
 
 const RECORDING: &str = "say 0 1000  Recorded words.\nlanguage en\ndone\n";
 
@@ -13,8 +17,12 @@ fn main() {
     let mut line = String::new();
     let _ = std::io::stdin().lock().read_line(&mut line);
     let request: Request = serde_json::from_str(&line).expect("a request");
-    std::thread::spawn(|| {
-        let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
+    let (ended, end) = mpsc::channel();
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lock().lines().map_while(Result::ok) {
+            assert_eq!(line, END_OF_SOUND);
+            let _ = ended.send(());
+        }
         std::process::exit(0);
     });
     let is_gpu = std::env::current_exe()
@@ -25,6 +33,20 @@ fn main() {
         gpu: is_gpu.then(|| "Fake GPU".into()),
         duration_ms: Some(2000),
     });
+    if request.live {
+        if is_gpu && request.language.as_deref() == Some("xx") {
+            act("say", "0 500  Lost");
+            act("preview", " too");
+            act("crash", "");
+        }
+        act("say", "0 500  Recorded");
+        if request.preview {
+            act("preview", " worlds");
+        }
+        end.recv().expect("the end");
+        act("say", "500 1000  words.");
+        act("done", "");
+    }
     let media = std::fs::read(request.media).expect("a file");
     let script = if media.starts_with(b"RIFF") {
         RECORDING.into()
@@ -56,6 +78,7 @@ fn act(command: &str, rest: &str) {
                 position_ms: end_ms,
             });
         }
+        "preview" => send(&Event::Preview { text: rest.into() }),
         "language" => send(&Event::Language { code: rest.into() }),
         "done" => {
             send(&Event::Done);

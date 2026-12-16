@@ -28,6 +28,21 @@ body {
   font-size: 12px;
   line-height: 1.35;
 }
+/* The last two lines. */
+.bar .words {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: 34px;
+  overflow: hidden;
+  color: #d4d4d8;
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.bar .words p {
+  flex: none;
+  overflow-wrap: anywhere;
+}
 .bar .icon {
   display: flex;
   flex: none;

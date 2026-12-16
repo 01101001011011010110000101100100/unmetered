@@ -305,7 +305,7 @@ fn press_ctrl_v() -> Res<()> {
 
 /// Chromium reads the clipboard without a window, so its reads are anonymous.
 /// It can also be a part of another program's window, as in Microsoft Teams.
-fn is_chromium(target: isize) -> bool {
+pub(crate) fn is_chromium(target: isize) -> bool {
     fn by_class(window: HWND) -> bool {
         let mut name = [0u16; 64];
         // SAFETY: an invalid window only gives an empty name.
