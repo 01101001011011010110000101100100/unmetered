@@ -8,6 +8,7 @@ import {
   chromium,
   type Browser,
   type BrowserContext,
+  type Locator,
   type Page,
 } from "@playwright/test";
 import { mkdtempSync, readFileSync, rmSync, existsSync } from "node:fs";
@@ -115,6 +116,20 @@ export interface ExtensionSession {
    */
   openPopupLean(page: Page): Promise<LeanPopup>;
   close(): Promise<void>;
+}
+
+/**
+ * Clicks a popup button that closes the popup, for example by opening a tab.
+ * The popup can be gone before Playwright finishes the click; only that error
+ * is ignored. Callers must check what the click did.
+ */
+export async function clickAndClosePopup(button: Locator): Promise<void> {
+  try {
+    await button.click();
+  } catch (error) {
+    if (!/Target page, context or browser has been closed/.test(String(error)))
+      throw error;
+  }
 }
 
 export async function launchExtension(

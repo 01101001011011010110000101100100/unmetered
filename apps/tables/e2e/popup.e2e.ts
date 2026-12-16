@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { inflateRawSync } from "node:zlib";
 import {
+  clickAndClosePopup,
   launchExtension,
   overlay,
   startServer,
@@ -284,7 +285,9 @@ test("on-page selection toolbar copies protected TSV", async () => {
     origin: server.origin,
   });
   const popup = await ext.openPopup(page);
-  await popup.getByRole("button", { name: "Select on page" }).click();
+  await clickAndClosePopup(
+    popup.getByRole("button", { name: "Select on page" }),
+  );
   const ui = await overlay(page);
   await ui.waitForText(/Click a table to select it/);
   await page.locator("#prices td").first().click();

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  clickAndClosePopup,
   launchExtension,
   startServer,
   tempProfile,
@@ -50,7 +51,9 @@ test("Open in the popup toast opens that exact table in the workspace", async ()
   try {
     const { popup } = await saveFromPopup(ext, /People/);
     const opened = ext.context.waitForEvent("page");
-    await popup.getByRole("button", { name: "Open", exact: true }).click();
+    await clickAndClosePopup(
+      popup.getByRole("button", { name: "Open", exact: true }),
+    );
     const ws = await opened;
     await ws.waitForLoadState();
     expect(ws.url()).toMatch(/workspace\.html#[\w-]+$/);

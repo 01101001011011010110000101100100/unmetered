@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  clickAndClosePopup,
   launchExtension,
   overlay,
   startServer,
@@ -26,7 +27,7 @@ async function startPicking(path: string, table?: RegExp) {
   const popup = await ext.openPopup(page);
   if (table) await popup.getByRole("option", { name: table }).click();
   await expect(popup.getByRole("button", { name: "Pages" })).toBeEnabled();
-  await popup.getByRole("button", { name: "Pages" }).click();
+  await clickAndClosePopup(popup.getByRole("button", { name: "Pages" }));
   const ui = await overlay(page);
   await ui.waitForText(/Click the page's Next or Load more button/);
   return { page, ui };
