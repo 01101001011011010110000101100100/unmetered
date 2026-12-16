@@ -26,7 +26,7 @@ const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_JOBS_WAITING: usize = 200;
 const MAX_EDIT_CHARS: usize = 5000;
 /// About two lines in the list.
-const PREVIEW_CHARS: usize = 160;
+const EXCERPT_CHARS: usize = 160;
 /// How much is shown before the words that were searched for.
 const BEFORE_MATCH_CHARS: usize = 40;
 
@@ -73,8 +73,6 @@ pub struct Job {
     pub message: Option<String>,
     /// The app knows where the sound is, though it may have been moved.
     pub sound: bool,
-    /// The first words.
-    pub preview: String,
 }
 
 /// A row whose name or text contains what was searched for.
@@ -106,10 +104,8 @@ impl Entry {
     }
 
     fn row(&self) -> Job {
-        let start = self.segments.iter().flat_map(|s| s.text.chars());
         Job {
             sound: self.media.is_some(),
-            preview: excerpt(start, PREVIEW_CHARS),
             ..self.job.clone()
         }
     }
@@ -207,7 +203,7 @@ impl Jobs {
                     around(&text, before)
                 }
                 None if e.job.name.to_lowercase().contains(&words) => {
-                    excerpt(text.chars(), PREVIEW_CHARS)
+                    excerpt(text.chars(), EXCERPT_CHARS)
                 }
                 None => return None,
             };
@@ -570,7 +566,6 @@ fn waiting_entry(id: u64, name: String, path: PathBuf, options: &Options) -> Ent
             fell_back: false,
             message: None,
             sound: true,
-            preview: String::new(),
         },
         segments: Vec::new(),
         media: Some(path.clone()),
@@ -601,13 +596,13 @@ fn excerpt(text: impl Iterator<Item = char>, length: usize) -> String {
 fn around(text: &str, at: usize) -> String {
     let from = at.saturating_sub(BEFORE_MATCH_CHARS);
     if from == 0 {
-        return excerpt(text.chars(), PREVIEW_CHARS);
+        return excerpt(text.chars(), EXCERPT_CHARS);
     }
     let before = text.chars().skip(from).take(at - from);
     // Languages without spaces are cut between any two characters.
     let word = before.clone().position(char::is_whitespace).unwrap_or(0);
     let rest = text.chars().skip(from + word);
-    format!("…{}", excerpt(rest, PREVIEW_CHARS))
+    format!("…{}", excerpt(rest, EXCERPT_CHARS))
 }
 
 /// The local time at which the recording began. Also a valid file name.
@@ -634,7 +629,7 @@ pub(crate) fn explain(error: RunError) -> &'static str {
         RunError::Failed(reason) => match reason {
             Failure::Unreadable => "The file could not be opened. It may have been moved.",
             Failure::Unsupported => {
-                "Windows cannot play this file, so it cannot be transcribed. It may be damaged \
+                "The sound in this file cannot be read. It may be damaged \
                  or protected. Converting it to MP3 or MP4 can help."
             }
             Failure::NoAudio => "This file has no sound.",
@@ -753,7 +748,6 @@ fn load_one(path: &Path) -> Option<Entry> {
             fell_back: false,
             message: None,
             sound: false, // set by `row`
-            preview: String::new(),
         },
         segments: saved.segments,
         media: saved.media,
@@ -889,7 +883,6 @@ pub(crate) mod tests {
         assert_eq!(job.duration_ms, Some(2000));
         assert_eq!(jobs.segments(job.id).unwrap()[0].text, " Hello");
         assert_eq!(jobs.title(job.id).unwrap(), "talk");
-        assert_eq!(job.preview, "Hello world.");
         assert_eq!(setup.open().sound(job.id), jobs.sound(job.id));
         assert!(job.sound && jobs.sound(job.id).unwrap().is_file());
 

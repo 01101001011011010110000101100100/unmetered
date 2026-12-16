@@ -87,8 +87,6 @@ export interface Job {
   message: string | null;
   /** The app knows where the sound is, though it may have been moved. */
   sound: boolean;
-  /** The first words. */
-  preview: string;
 }
 
 /** A row whose name or text contains what was searched for. */

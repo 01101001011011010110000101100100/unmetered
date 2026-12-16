@@ -6,6 +6,8 @@
 mod audio;
 mod live;
 mod media;
+mod ogg;
+mod resample;
 mod speech;
 
 use audio::{Chunker, SAMPLE_RATE};
@@ -55,7 +57,7 @@ fn run(request: &Request) -> Result<(), Failure> {
         return live::run(&request.media, &mut speech, &ENDED, request.preview);
     }
     // Before the model, so that an unusable file fails at once.
-    let mut media = media::Reader::open(&request.media)?;
+    let mut media = media::open(&request.media)?;
     let mut speech = speech::Engine::load(request)?;
     started(&speech, media.duration_ms());
 

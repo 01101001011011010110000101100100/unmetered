@@ -23,7 +23,7 @@ import {
   type Job,
   type Segment,
 } from "../api";
-import { clock } from "../labels";
+import { clock, languageName, TIERS } from "../labels";
 import { Player } from "../Player";
 
 const POLL_MS = 1000;
@@ -118,13 +118,24 @@ export function Transcript({ job, onBack }: { job: Job; onBack: () => void }) {
           All files
         </Button>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1
-            ref={heading}
-            tabIndex={-1}
-            className="min-w-0 break-words text-[20px] font-semibold outline-none"
-          >
-            {job.name}
-          </h1>
+          <div className="min-w-0">
+            <h1
+              ref={heading}
+              tabIndex={-1}
+              className="break-words text-[20px] font-semibold outline-none"
+            >
+              {job.name}
+            </h1>
+            <p className="tabular text-[12px] text-subtle">
+              {[
+                job.durationMs !== null && clock(job.durationMs),
+                job.language && languageName(job.language),
+                `${TIERS[job.tier].name} model`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </div>
           <div className="flex gap-2">
             <Button size="sm" disabled={empty} onClick={() => void copy()}>
               <Copy aria-hidden="true" />

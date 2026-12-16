@@ -60,10 +60,11 @@ test("a file is transcribed, corrected, exported and deleted", async () => {
   await shot(page, "files-empty");
   await page.getByLabel("Spoken language").selectOption("en");
   await page.getByRole("button", { name: "Add files" }).click();
-  await expect(row(page).getByText("English")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Today" })).toContainText(
-    "Hello and welcome. This is a test.",
-  );
+  await expect(
+    page.getByRole("region", { name: "Today" }).getByRole("button", {
+      name: "Team talk.mp3",
+    }),
+  ).toBeVisible();
   await shot(page, "files-done");
 
   await row(page).getByRole("button", { name: "Team talk.mp3" }).click();
@@ -132,14 +133,17 @@ test("text appears while working, and cancelling can be undone", async () => {
   await expect(
     row(page).getByRole("button", { name: "Team talk.mp3" }),
   ).toBeVisible();
-  await expect(row(page).getByText("Fast")).toBeVisible();
+  await expect(row(page).getByText("Cancelled")).toHaveCount(0);
+  await expect(
+    row(page).getByRole("button", { name: "Delete" }),
+  ).toBeAttached();
 });
 
 test("a file that cannot be used is explained", async () => {
   writeFileSync(media(), "fail unsupported\n");
   const page = await open();
   await page.getByRole("button", { name: "Add files" }).click();
-  await expect(row(page).getByText("Windows cannot play")).toBeVisible();
+  await expect(row(page).getByText("cannot be read")).toBeVisible();
   await page.setViewportSize({ width: 464, height: 380 });
   const overflow = await page.evaluate(() => {
     const main = document.querySelector("main");

@@ -1,8 +1,15 @@
-//! Reads the first audio track of a media file through Windows Media
+//! Reads the first audio track of a media file, mostly through Windows Media
 //! Foundation, which also converts it to 16 kHz.
 
-use crate::audio::{SAMPLE_RATE, append_mono};
-use std::{fs::File, path::Path};
+use crate::{
+    audio::{SAMPLE_RATE, append_mono},
+    ogg,
+};
+use std::{
+    fs::File,
+    io::{BufReader, Read, Seek},
+    path::Path,
+};
 use unmetered_transcribe_protocol::Failure;
 use windows::{
     Win32::{
@@ -16,7 +23,29 @@ use windows::{
 
 const AUDIO: u32 = MF_SOURCE_READER_FIRST_AUDIO_STREAM.0 as u32;
 
-pub struct Reader {
+pub trait Reader {
+    /// `None` when the file does not say.
+    fn duration_ms(&self) -> Option<u64>;
+    /// Position of the first sample. Known after the first `read`.
+    fn start_ms(&self) -> u64;
+    /// Appends mono audio. Returns false at the end of the file.
+    fn read(&mut self, out: &mut Vec<f32>) -> Result<bool, Failure>;
+}
+
+pub fn open(path: &Path) -> Result<Box<dyn Reader>, Failure> {
+    // Windows reports a missing file like a damaged one.
+    let mut file = File::open(path).map_err(|_| Failure::Unreadable)?;
+    let mut magic = [0; 4];
+    // The content decides, as voice messages have all kinds of names.
+    if file.read_exact(&mut magic).is_ok() && magic == *ogg::MAGIC {
+        file.rewind().map_err(|_| Failure::Unreadable)?;
+        return Ok(Box::new(ogg::Reader::open(BufReader::new(file))?));
+    }
+    drop(file);
+    Ok(Box::new(Windows::open(path)?))
+}
+
+struct Windows {
     reader: IMFSourceReader,
     channels: usize,
     duration_ms: Option<u64>,
@@ -24,10 +53,8 @@ pub struct Reader {
     start_ms: Option<u64>,
 }
 
-impl Reader {
-    pub fn open(path: &Path) -> Result<Self, Failure> {
-        // Media Foundation reports a missing file like a damaged one.
-        File::open(path).map_err(|_| Failure::Unreadable)?;
+impl Windows {
+    fn open(path: &Path) -> Result<Self, Failure> {
         // SAFETY: called once on this thread, which also does all the reading.
         // The process ends right after, so nothing has to be shut down.
         let reader = unsafe {
@@ -54,18 +81,18 @@ impl Reader {
             reader,
         })
     }
+}
 
-    pub fn duration_ms(&self) -> Option<u64> {
+impl Reader for Windows {
+    fn duration_ms(&self) -> Option<u64> {
         self.duration_ms
     }
 
-    /// Position of the first sample. Known after the first `read`.
-    pub fn start_ms(&self) -> u64 {
+    fn start_ms(&self) -> u64 {
         self.start_ms.unwrap_or(0)
     }
 
-    /// Appends mono audio. Returns false at the end of the file.
-    pub fn read(&mut self, out: &mut Vec<f32>) -> Result<bool, Failure> {
+    fn read(&mut self, out: &mut Vec<f32>) -> Result<bool, Failure> {
         let mut flags = 0;
         let mut time = 0;
         let mut sample = None;

@@ -65,14 +65,18 @@ deletes what was received.
 
 ## Files
 
-Windows decodes the media, so formats depend on the PC. Checked on Windows 11: MP3,
-WAV, M4A, FLAC, WMA, MP4, MOV, MKV, WebM and AVI work. OGG and Opus files were
-refused there. Protected files do not work. Windows "N" editions need the Media Feature Pack.
+Windows decodes most media, so formats depend on the PC. Checked on Windows 11: MP3,
+WAV, M4A, FLAC, WMA, MP4, MOV, MKV, WebM and AVI work. Protected files do not work.
+Windows "N" editions need the Media Feature Pack.
+
+The engine itself reads Opus and Vorbis in OGG files, such as voice messages, whatever
+the file is called (`crates/transcribe-engine/src/ogg.rs`). FLAC and Speex in OGG files
+do not work. A file that is cut off or damaged is refused.
 
 If the graphics card fails, the processor starts the file again and the app says
 so. Cancelling ends the engine process. Page code never sees file paths.
 
-The list is grouped by day. Search looks in names and texts.
+The list is grouped by day, one line per file. Search looks in names and texts.
 
 A transcript can be played: click a time to listen from there, or the text to
 correct it. The page asks for the sound by row number (`src-tauri/src/sound.rs`), so

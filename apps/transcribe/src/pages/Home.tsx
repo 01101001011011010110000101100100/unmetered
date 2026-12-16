@@ -4,7 +4,6 @@ import {
   ConfirmDialog,
   EmptyState,
   Input,
-  Label,
   Progress,
   Select,
   Spinner,
@@ -20,14 +19,7 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   cancelJob,
   errorText,
@@ -44,21 +36,12 @@ import {
   type Settings,
   type Tier,
 } from "../api";
-import {
-  clock,
-  dayName,
-  languageName,
-  LANGUAGES,
-  TIERS,
-  timeOfDay,
-} from "../labels";
+import { clock, dayName, LANGUAGES, TIERS, timeOfDay } from "../labels";
 import type { RecordingControl } from "../recording";
 import { Transcript } from "./Transcript";
 
 const POLL_MS = 500;
 const SEARCH_DELAY_MS = 150;
-/** A shorter list is seen at a glance. */
-const SEARCH_FROM = 5;
 const isActive = (job: Job) =>
   job.status === "queued" || job.status === "running";
 
@@ -160,37 +143,53 @@ export function Home({
         >
           Transcribe
         </h1>
-      </header>
-
-      {list?.tier && (
-        <div className="flex flex-col gap-3">
-          <div className="grid gap-3 sm:auto-cols-fr sm:grid-flow-col">
+        {list?.tier && (
+          <div className="flex gap-2">
             {!recordingNow && (
-              <BigButton
-                primary
-                icon={<Mic />}
-                title="Record"
-                detail="Speak into your microphone"
+              <Button
+                variant="primary"
                 disabled={recording.busy}
                 onClick={() => void recording.start()}
-              />
+              >
+                <Mic aria-hidden="true" />
+                Record
+              </Button>
             )}
-            <BigButton
-              icon={<FilePlus2 />}
-              title="Add files"
-              detail="Choose or drop audio and video"
-              onClick={() => run(pickFiles())}
-            />
+            <Button onClick={() => run(pickFiles())}>
+              <FilePlus2 aria-hidden="true" />
+              Add files
+            </Button>
           </div>
-          <section
-            aria-label="Options for new files and recordings"
-            className="flex flex-wrap items-center gap-x-5 gap-y-2"
-          >
-            <div className="flex items-center gap-2">
-              <Label htmlFor="tier">Model</Label>
+        )}
+      </header>
+
+      {list && (list.tier || jobs.length > 0) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {(jobs.length > 0 || query) && (
+            <div className="relative min-w-52 flex-1">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-subtle"
+              />
+              <Input
+                type="search"
+                aria-label="Search names and text"
+                placeholder="Search"
+                className="w-full pl-8"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+              />
+            </div>
+          )}
+          {list.tier && (
+            <section
+              aria-label="Options for new files and recordings"
+              className="flex gap-2"
+            >
               <Select
-                id="tier"
-                className="h-7 w-auto text-[12.5px]"
+                aria-label="Model"
+                className="w-auto"
                 value={list.tier}
                 onChange={(e) => choose({ tier: e.target.value as Tier })}
               >
@@ -200,24 +199,21 @@ export function Home({
                   </option>
                 ))}
               </Select>
-            </div>
-            <div className="flex items-center gap-2">
-              <Label htmlFor="language">Spoken language</Label>
               <Select
-                id="language"
-                className="h-7 w-56 text-[12.5px]"
+                aria-label="Spoken language"
+                className="w-50"
                 value={settings.language ?? ""}
                 onChange={(e) => choose({ language: e.target.value || null })}
               >
-                <option value="">Detect automatically</option>
+                <option value="">Detect language</option>
                 {LANGUAGES.map(({ code, name }) => (
                   <option key={code} value={code}>
                     {name}
                   </option>
                 ))}
               </Select>
-            </div>
-          </section>
+            </section>
+          )}
         </div>
       )}
 
@@ -234,23 +230,6 @@ export function Home({
         >
           {jobs.length > 0 ? (
             <div className="flex flex-col gap-5">
-              {(jobs.length >= SEARCH_FROM || query) && (
-                <div className="relative">
-                  <Search
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-subtle"
-                  />
-                  <Input
-                    type="search"
-                    aria-label="Search names and text"
-                    placeholder="Search names and text"
-                    className="w-full pl-8"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-                  />
-                </div>
-              )}
               <p
                 role="status"
                 className={found?.size === 0 ? "text-muted" : "sr-only"}
@@ -263,15 +242,15 @@ export function Home({
               {byDay(found ? jobs.filter((j) => found.has(j.id)) : jobs).map(
                 ([day, group]) => (
                   <section key={day} aria-label={day}>
-                    <h2 className="mb-1.5 text-[12px] font-medium text-subtle">
+                    <h2 className="mb-1 text-[12px] font-medium text-subtle">
                       {day}
                     </h2>
-                    <ul className="divide-y divide-[var(--border)] rounded-lg border border-line bg-surface">
+                    <ul className="-mx-2.5">
                       {group.map((job) => (
                         <JobRow
                           key={job.id}
                           job={job}
-                          text={found?.get(job.id) ?? job.preview}
+                          excerpt={found?.get(job.id)}
                           mark={found ? query.trim() : ""}
                           onOpen={() => setOpenId(job.id)}
                           onCancel={() => run(cancelJob(job.id))}
@@ -295,7 +274,8 @@ export function Home({
                   icon={<AudioLines />}
                   title="Your transcripts will appear here"
                 >
-                  Everything is transcribed on this PC and never uploaded.
+                  Record, or drop audio and video here. Everything stays on this
+                  PC.
                 </EmptyState>
               ) : (
                 <EmptyState
@@ -383,54 +363,6 @@ function byDay(jobs: Job[]) {
   return [...days];
 }
 
-function BigButton({
-  icon,
-  title,
-  detail,
-  primary,
-  disabled,
-  onClick,
-}: {
-  icon: ReactNode;
-  title: string;
-  detail: string;
-  primary?: boolean;
-  disabled?: boolean;
-  onClick: () => void;
-}) {
-  const id = useId();
-  return (
-    <button
-      type="button"
-      aria-labelledby={`${id}-title`}
-      aria-describedby={`${id}-detail`}
-      disabled={disabled}
-      onClick={onClick}
-      className="flex items-center gap-3.5 rounded-lg border border-control bg-surface p-4 text-left transition-colors hover:bg-hover disabled:opacity-45"
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "grid size-11 shrink-0 place-items-center rounded-full [&_svg]:size-5",
-          primary
-            ? "bg-[var(--accent)] text-[var(--on-accent)]"
-            : "bg-elevated text-fg",
-        )}
-      >
-        {icon}
-      </span>
-      <span className="min-w-0">
-        <span id={`${id}-title`} className="block text-[14px] font-semibold">
-          {title}
-        </span>
-        <span id={`${id}-detail`} className="block text-[12.5px] text-muted">
-          {detail}
-        </span>
-      </span>
-    </button>
-  );
-}
-
 /** Shows where the searched words are. */
 function Marked({ text, mark }: { text: string; mark: string }) {
   const at = mark ? text.toLowerCase().indexOf(mark.toLowerCase()) : -1;
@@ -449,7 +381,7 @@ function Marked({ text, mark }: { text: string; mark: string }) {
 
 function JobRow({
   job,
-  text,
+  excerpt,
   mark,
   onOpen,
   onCancel,
@@ -457,8 +389,8 @@ function JobRow({
   onRemove,
 }: {
   job: Job;
-  /** The first words, or those around a match. */
-  text: string;
+  /** The words around a match. */
+  excerpt?: string;
   mark: string;
   onOpen: () => void;
   onCancel: () => void;
@@ -474,23 +406,24 @@ function JobRow({
     (job.status === "running" && job.positionMs > 0) ||
     // Its sound can be saved even when there is no text.
     (job.recorded && !isActive(job));
+  const state = describe(job);
 
   return (
     <li
       aria-labelledby={nameId}
       className={cn(
-        "relative flex items-center gap-3 px-4 py-3 first:rounded-t-lg last:rounded-b-lg",
+        "group relative flex items-center gap-3 rounded-md px-2.5 py-1.5",
         canOpen && "hover:bg-hover",
       )}
     >
       <div className="min-w-0 flex-1">
-        <p id={nameId} className="truncate text-[13px] font-medium">
+        <p id={nameId} className="truncate text-[13px]">
           {canOpen ? (
             // Its click area covers the whole row.
             <button
               type="button"
               onClick={onOpen}
-              className="max-w-full truncate outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-[var(--ring)]"
+              className="max-w-full truncate outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-[var(--ring)]"
             >
               <Marked text={job.name} mark={mark} />
             </button>
@@ -498,27 +431,37 @@ function JobRow({
             <Marked text={job.name} mark={mark} />
           )}
         </p>
-        {text && (
-          <p className="mt-0.5 line-clamp-2 text-[12.5px] break-words text-muted">
-            <Marked text={text} mark={mark} />
+        {excerpt && (
+          <p className="truncate text-[12.5px] text-muted">
+            <Marked text={excerpt} mark={mark} />
           </p>
         )}
-        <p
-          className={cn(
-            "tabular mt-0.5 text-[12px] text-subtle",
-            job.status === "failed" && "text-danger",
-          )}
-        >
-          {describe(job)}
-        </p>
+        {state && (
+          <p
+            className={cn(
+              "tabular text-[12px] text-subtle",
+              job.status === "failed" && "text-danger",
+            )}
+          >
+            {state}
+          </p>
+        )}
         {job.status === "running" && (
           <Progress
-            className="mt-2"
+            className="my-1"
             label={`Transcribing ${job.name}`}
             value={progress}
           />
         )}
       </div>
+      {job.status === "done" && (
+        <p className="tabular flex shrink-0 gap-2 text-right text-[12px] text-subtle">
+          <span>{timeOfDay(job.id)}</span>
+          <span className="min-w-14">
+            {job.durationMs !== null && clock(job.durationMs)}
+          </span>
+        </p>
+      )}
       <div className="relative flex shrink-0 gap-1.5">
         {(job.status === "failed" || job.status === "cancelled") && (
           <Button size="sm" aria-describedby={nameId} onClick={onRetry}>
@@ -536,6 +479,8 @@ function JobRow({
           <Button
             size="icon-sm"
             variant="ghost"
+            // Quiet until the row is in use. Touch screens always show it.
+            className="group-focus-within:opacity-100 group-hover:opacity-100 pointer-fine:opacity-0"
             aria-label={
               job.status === "done" || job.recorded ? "Delete" : "Remove"
             }
@@ -550,38 +495,22 @@ function JobRow({
   );
 }
 
-function describe(job: Job): ReactNode {
-  const length = job.durationMs === null ? undefined : clock(job.durationMs);
+/** What there is to say besides the name, time and length. */
+function describe(job: Job) {
   switch (job.status) {
     case "queued":
       return "Waiting";
     case "cancelled":
       return job.message ?? "Cancelled";
-    case "failed":
-      return job.message;
-    case "running":
+    case "running": {
       // Loading a large model takes a few seconds.
-      return job.durationMs === null && job.positionMs === 0
-        ? "Starting"
-        : [
-            length
-              ? `${clock(job.positionMs)} of ${length}`
-              : clock(job.positionMs),
-            device(job),
-          ].join(" · ");
-    case "done":
-      return (
-        job.message ??
-        [
-          // The name of a recording says when it was made.
-          !job.recorded && timeOfDay(job.id),
-          length,
-          job.language && languageName(job.language),
-          TIERS[job.tier].name,
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      );
+      if (job.durationMs === null && job.positionMs === 0) return "Starting";
+      const position = clock(job.positionMs);
+      const length = job.durationMs !== null && clock(job.durationMs);
+      return `${length ? `${position} of ${length}` : position} · ${device(job)}`;
+    }
+    default:
+      return job.message;
   }
 }
 
