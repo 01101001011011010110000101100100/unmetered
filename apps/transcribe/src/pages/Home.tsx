@@ -61,6 +61,8 @@ export function Home({
   const [loadError, setLoadError] = useState<string>();
   const [installed, setInstalled] = useState<Tier[]>([]);
   const [openId, setOpenId] = useState<number>();
+  /** A transcript that was just closed. */
+  const [left, setLeft] = useState<number>();
   const [removing, setRemoving] = useState<Job>();
   const [dragging, setDragging] = useState(false);
   const [query, setQuery] = useState("");
@@ -123,13 +125,24 @@ export function Home({
     heading.current?.focus();
   };
 
+  // Back to the row it was opened from, for the keyboard and screen readers.
+  useEffect(() => {
+    if (left === undefined) return;
+    const row = document.getElementById(`job-${left}`);
+    (row?.querySelector("button") ?? heading.current)?.focus();
+    setLeft(undefined);
+  }, [left]);
+
   const opened = jobs.find((job) => job.id === openId);
   if (opened)
     return (
       <Transcript
         key={opened.id}
         job={opened}
-        onBack={() => setOpenId(undefined)}
+        onBack={() => {
+          setOpenId(undefined);
+          setLeft(opened.id);
+        }}
       />
     );
 
@@ -185,7 +198,7 @@ export function Home({
           {list.tier && (
             <section
               aria-label="Options for new files and recordings"
-              className="flex gap-2"
+              className="flex flex-wrap gap-2"
             >
               <Select
                 aria-label="Model"

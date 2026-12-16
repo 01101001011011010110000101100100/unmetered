@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { dataDir, launch } from "./harness";
@@ -100,6 +101,9 @@ test("a file is transcribed, corrected, exported and deleted", async () => {
   await row(page).getByRole("button", { name: "Team talk.mp3" }).click();
   await expect(page.getByText("Good morning.")).toBeVisible();
   await page.getByRole("button", { name: "All files" }).click();
+  await expect(
+    row(page).getByRole("button", { name: "Team talk.mp3" }),
+  ).toBeFocused();
   await row(page).getByRole("button", { name: "Delete" }).click();
   await page
     .getByRole("dialog")
@@ -137,6 +141,19 @@ test("text appears while working, and cancelling can be undone", async () => {
   await expect(
     row(page).getByRole("button", { name: "Delete" }),
   ).toBeAttached();
+});
+
+test("closing asks first while a file is being transcribed", async () => {
+  writeFileSync(media(), "say 0 1000  First words.\nwait\n");
+  const page = await open();
+  await page.getByRole("button", { name: "Add files" }).click();
+  await expect(row(page).getByRole("progressbar")).toBeVisible();
+  const app = running?.app;
+  // Without /F this only asks the window to close, as its X button does.
+  spawnSync("taskkill", ["/PID", String(app?.pid)]);
+  await page.waitForTimeout(1500);
+  expect(app?.exitCode).toBeNull();
+  await expect(row(page).getByRole("progressbar")).toBeVisible();
 });
 
 test("a file that cannot be used is explained", async () => {

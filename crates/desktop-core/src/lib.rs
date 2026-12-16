@@ -9,3 +9,27 @@ pub mod hardware;
 pub mod insert;
 pub mod logging;
 pub mod store;
+
+/// Shows a message without needing a window. Returns once it is closed.
+#[cfg(windows)]
+pub fn alert(title: &str, text: &str) {
+    use windows::{
+        Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MessageBoxW},
+        core::HSTRING,
+    };
+    // SAFETY: both strings are null-terminated and outlive the call.
+    unsafe {
+        MessageBoxW(
+            None,
+            &HSTRING::from(text),
+            &HSTRING::from(title),
+            MB_OK | MB_ICONERROR | MB_SETFOREGROUND,
+        )
+    };
+}
+
+/// Other systems are not supported yet.
+#[cfg(not(windows))]
+pub fn alert(title: &str, text: &str) {
+    eprintln!("{title}: {text}");
+}

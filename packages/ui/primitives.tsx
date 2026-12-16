@@ -205,13 +205,13 @@ export function Progress({
       aria-valuemax={100}
       aria-valuenow={percent}
       className={cn(
-        "relative h-1 w-full overflow-hidden rounded-full bg-elevated",
+        "relative h-1 w-full overflow-hidden forced-colors:border rounded-full bg-elevated",
         className,
       )}
     >
       <div
         className={cn(
-          "absolute inset-y-0 left-0 rounded-full bg-[var(--accent)] transition-[width] duration-200",
+          "absolute inset-y-0 left-0 rounded-full bg-[var(--accent)] forced-colors:bg-[Highlight] transition-[width] duration-200",
           !determinate && "w-2/5 animate-indeterminate",
         )}
         style={determinate ? { width: `${percent}%` } : undefined}

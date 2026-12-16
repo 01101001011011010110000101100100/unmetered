@@ -8,6 +8,7 @@
     "allow-get-settings",
     "allow-set-theme",
     "allow-open-logs",
+    "allow-open-document",
     "allow-get-hardware",
     "allow-get-models",
     "allow-download-model",

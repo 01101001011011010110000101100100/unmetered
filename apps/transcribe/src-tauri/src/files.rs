@@ -88,6 +88,9 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
                 if let Err(e) = window.hide() {
                     log::error!("hiding the window failed: {e}");
                 }
+            } else if state.jobs.is_busy() {
+                api.prevent_close();
+                recording::confirm_stop(window.app_handle(), Some(window));
             }
             return;
         }

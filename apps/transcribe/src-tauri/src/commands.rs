@@ -5,9 +5,15 @@ use crate::{
     AppState,
     settings::{Settings, Theme},
 };
-use serde::Serialize;
-use std::{ffi::OsStr, io, process::Command, sync::PoisonError};
-use tauri::{AppHandle, State, WebviewWindow};
+use serde::{Deserialize, Serialize};
+use std::{
+    ffi::OsStr,
+    io,
+    path::{Path, PathBuf},
+    process::Command,
+    sync::PoisonError,
+};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use unmetered_desktop_core::hardware::Hardware;
 use unmetered_transcribe_core::{
     microphone::{self, Device},
@@ -102,6 +108,48 @@ pub fn open_logs(state: State<'_, AppState>) -> Result<(), String> {
             log::error!("opening the logs folder failed: {:?}", e.kind());
             "The logs folder could not be opened.".to_owned()
         })
+}
+
+/// A text that is installed with the app.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Document {
+    Privacy,
+    Licences,
+}
+
+#[tauri::command]
+pub fn open_document(app: AppHandle, document: Document) -> Result<(), String> {
+    let name = match document {
+        Document::Privacy => "Privacy.txt",
+        Document::Licences => "Licences.txt",
+    };
+    let file = app
+        .path()
+        .resource_dir()
+        .map(|dir| plain(&dir.join(name)))
+        .ok()
+        .filter(|file| file.is_file());
+    let Some(file) = file else {
+        log::error!("{name} is missing");
+        return Err("This text is missing. Install the app again.".to_owned());
+    };
+    // Tests must not open an editor.
+    #[cfg(debug_assertions)]
+    if let Some(path) = std::env::var_os("UNMETERED_TEST_LINK") {
+        let _ = std::fs::write(path, file.to_string_lossy().as_bytes());
+        return Ok(());
+    }
+    open_outside(file).map_err(|e| {
+        log::error!("opening {name} failed: {:?}", e.kind());
+        "The text could not be opened.".to_owned()
+    })
+}
+
+/// Explorer does not accept the `\\?\` form that the resource folder can have.
+fn plain(path: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text))
 }
 
 #[derive(Serialize)]

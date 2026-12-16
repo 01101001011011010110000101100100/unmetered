@@ -166,6 +166,10 @@ export const setTheme = (theme: ThemeValue) =>
   invoke<Settings>("set_theme", { theme });
 export const openLogs = () => invoke<void>("open_logs");
 
+/** Opens a text that is installed with the app. */
+export const openDocument = (document: "privacy" | "licences") =>
+  invoke<void>("open_document", { document });
+
 export const getHardware = () => invoke<Hardware>("get_hardware");
 export const getModels = () => invoke<Models>("get_models");
 /** Starts in the background. Follow it with `getModels`. */

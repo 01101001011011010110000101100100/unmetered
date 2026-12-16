@@ -176,6 +176,9 @@ export function Transcript({ job, onBack }: { job: Job; onBack: () => void }) {
           </div>
         </div>
         <p role="status" className="text-[12.5px] text-muted">
+          {job.message && status === "done" && !empty && (
+            <span className="mb-1 block text-fg">{job.message}</span>
+          )}
           {status === "running"
             ? "Still transcribing. New text appears here."
             : status === "done" && !empty
@@ -281,7 +284,7 @@ const Section = memo(function Section({
       className={cn(
         // The margin keeps it clear of the player.
         "grid scroll-my-20 grid-cols-[4.25rem_minmax(0,1fr)] gap-1 rounded-md [contain-intrinsic-size:auto_2.25rem] [content-visibility:auto]",
-        current && "bg-[var(--accent-soft)]",
+        current && "bg-[var(--accent-soft)] forced-colors:outline",
       )}
     >
       {onPlay ? (

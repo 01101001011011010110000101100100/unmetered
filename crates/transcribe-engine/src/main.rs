@@ -16,6 +16,7 @@ use std::{
     sync::atomic::{AtomicBool, Ordering::Relaxed},
 };
 use unmetered_transcribe_protocol::{END_OF_SOUND, Event, Failure, Request};
+use windows::Win32::System::Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState};
 
 /// A live recording is complete.
 static ENDED: AtomicBool = AtomicBool::new(false);
@@ -40,6 +41,10 @@ fn main() {
         }
         std::process::exit(0);
     });
+    // A long file must not be interrupted because nobody touches the PC. The
+    // screen may turn off. Ends with this process.
+    // SAFETY: only sets flags for this thread.
+    unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED) };
     let last = match run(&request) {
         Ok(()) => Event::Done,
         Err(reason) => Event::Failed { reason },
@@ -62,11 +67,18 @@ fn run(request: &Request) -> Result<(), Failure> {
     started(&speech, media.duration_ms());
 
     let mut chunks = Chunker::default();
-    while let Some(chunk) = chunks.next(|out| media.read(out))? {
+    let mut damage = None;
+    // What comes before a damaged place is still transcribed.
+    while let Some(chunk) = chunks.next(|out| {
+        media.read(out).unwrap_or_else(|reason| {
+            damage = Some(reason);
+            false
+        })
+    }) {
         let start_ms = media.start_ms() + chunk.start * 1000 / SAMPLE_RATE;
         speech.transcribe(chunk.samples, start_ms)?;
     }
-    Ok(())
+    damage.map_or(Ok(()), Err)
 }
 
 fn started(speech: &speech::Engine, duration_ms: Option<u64>) {

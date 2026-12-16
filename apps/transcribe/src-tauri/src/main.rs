@@ -19,6 +19,7 @@ use tauri::{
     App, AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse,
 };
 use unmetered_desktop_core::{
+    alert,
     hardware::{self, Hardware},
     logging::FileLog,
     store::{Loaded, Store},
@@ -80,6 +81,7 @@ fn main() {
             commands::get_settings,
             commands::set_theme,
             commands::open_logs,
+            commands::open_document,
             commands::get_hardware,
             commands::get_models,
             commands::download_model,
@@ -105,9 +107,20 @@ fn main() {
             recording::stop_recording,
             recording::get_recording,
         ])
-        .setup(setup)
+        .setup(|app| setup(app).inspect_err(|e| cannot_start(e.as_ref())))
         .run(tauri::generate_context!())
-        .expect("failed to start Unmetered Transcribe");
+        .unwrap_or_else(|e| cannot_start(&e));
+}
+
+/// Without this, nothing at all would happen after a double click.
+fn cannot_start(error: &dyn Error) -> ! {
+    log::error!("the app could not start: {error}");
+    alert(
+        "Unmetered Transcribe",
+        "Unmetered Transcribe could not start. Restart the PC and try again. If that does not \
+         help, install the app again. Your transcripts and recordings are kept.",
+    );
+    std::process::exit(1)
 }
 
 fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
@@ -155,6 +168,8 @@ fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
         .inner_size(960.0, 680.0)
         .min_inner_size(480.0, 420.0)
         .center()
+        // Small or enlarged screens: the title bar must stay reachable.
+        .prevent_overflow()
         // The native theme also drives prefers-color-scheme, so the first
         // paint already has the right colors.
         .theme(theme.native())

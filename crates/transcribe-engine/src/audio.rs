@@ -26,28 +26,25 @@ pub struct Chunk<'a> {
 
 impl Chunker {
     /// `read` appends samples and returns false at the end of the file.
-    pub fn next<E>(
-        &mut self,
-        mut read: impl FnMut(&mut Vec<f32>) -> Result<bool, E>,
-    ) -> Result<Option<Chunk<'_>>, E> {
+    pub fn next(&mut self, mut read: impl FnMut(&mut Vec<f32>) -> bool) -> Option<Chunk<'_>> {
         self.buffer.drain(..self.used);
         self.start += self.used as u64;
         self.used = 0;
         while !self.ended && self.buffer.len() < CHUNK {
-            self.ended = !read(&mut self.buffer)?;
+            self.ended = !read(&mut self.buffer);
         }
         if self.buffer.is_empty() {
-            return Ok(None);
+            return None;
         }
         self.used = if self.buffer.len() > CHUNK || !self.ended {
             quietest(&self.buffer[..CHUNK.min(self.buffer.len())])
         } else {
             self.buffer.len()
         };
-        Ok(Some(Chunk {
+        Some(Chunk {
             samples: &self.buffer[..self.used],
             start: self.start,
-        }))
+        })
     }
 }
 
@@ -89,21 +86,18 @@ mod tests {
         let mut sent = 0;
         let mut chunker = Chunker::default();
         let mut bounds = Vec::new();
-        while let Some(chunk) = chunker
-            .next(|out| {
-                let block = (total - sent).min(7 * SECOND);
-                out.extend((sent..sent + block).map(|i| {
-                    if i.abs_diff(quiet_at) < SECOND {
-                        0.0
-                    } else {
-                        0.5
-                    }
-                }));
-                sent += block;
-                Ok::<_, ()>(sent < total)
-            })
-            .unwrap()
-        {
+        while let Some(chunk) = chunker.next(|out| {
+            let block = (total - sent).min(7 * SECOND);
+            out.extend((sent..sent + block).map(|i| {
+                if i.abs_diff(quiet_at) < SECOND {
+                    0.0
+                } else {
+                    0.5
+                }
+            }));
+            sent += block;
+            sent < total
+        }) {
             bounds.push((chunk.start, chunk.samples.len()));
         }
         bounds

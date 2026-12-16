@@ -82,7 +82,10 @@ function Shell() {
           </div>
           <SupportButton className="-mr-1 ml-auto" />
         </div>
-        <nav aria-label="Main" className="flex gap-1 px-2 pb-2 sm:flex-col">
+        <nav
+          aria-label="Main"
+          className="flex flex-wrap gap-1 px-2 pb-2 sm:flex-col"
+        >
           {PAGES.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
@@ -92,7 +95,8 @@ function Shell() {
               className={cn(
                 "flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors focus-visible:outline-offset-0",
                 page === id
-                  ? "bg-active text-fg"
+                  ? // High contrast themes remove the background.
+                    "bg-active text-fg forced-colors:outline-2 forced-colors:-outline-offset-2"
                   : "text-muted hover:bg-hover hover:text-fg",
               )}
             >

@@ -25,7 +25,17 @@ cargo test --workspace
 app runs, but files fail with an explanation.
 
 The installer is written to `target/release/bundle/nsis/`. It is not signed, so
-Windows SmartScreen may warn about it on other PCs.
+Windows SmartScreen may warn about it on other PCs. It installs for the current user
+without administrator rights, closes a running copy first, and keeps the user's data
+on updates. The uninstaller deletes that data only if the user asks for it.
+
+`release/PRIVACY.txt` and `release/THIRD_PARTY_LICENSES.txt` are installed with the
+app and open from Settings. The privacy text is also `site/privacy/transcribe.html`;
+change both. After changing dependencies, write the licences again:
+
+```powershell
+pnpm --filter @unmetered/transcribe licenses:write
+```
 
 End-to-end tests drive the real app, so its window opens and closes repeatedly.
 Close any running copy first:
@@ -71,7 +81,14 @@ Windows "N" editions need the Media Feature Pack.
 
 The engine itself reads Opus and Vorbis in OGG files, such as voice messages, whatever
 the file is called (`crates/transcribe-engine/src/ogg.rs`). FLAC and Speex in OGG files
-do not work. A file that is cut off or damaged is refused.
+do not work.
+
+If a file is cut off or damaged, the text before that place is kept and the row says
+where it ends. Windows does not report every cut-off file, so some (seen with MP4 and
+MKV) end early without this note.
+
+The PC does not go to sleep while a file is transcribed. Closing the app then asks
+first, because unfinished files have to be added again.
 
 If the graphics card fails, the processor starts the file again and the app says
 so. Cancelling ends the engine process. Page code never sees file paths.

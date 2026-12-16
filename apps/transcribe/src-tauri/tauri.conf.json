@@ -20,6 +20,12 @@
     "publisher": "Unmetered Labs",
     "license": "MIT",
     "licenseFile": "../../../LICENSE",
+    "copyright": "Copyright (c) 2026 Unmetered Labs",
+    "homepage": "https://github.com/01101001011011010110000101100100/unmetered",
+    "resources": {
+      "../release/PRIVACY.txt": "Privacy.txt",
+      "../release/THIRD_PARTY_LICENSES.txt": "Licences.txt"
+    },
     "category": "Productivity",
     "shortDescription": "Private, offline transcription",
     "icon": ["icons/icon.ico", "icons/icon.png"],

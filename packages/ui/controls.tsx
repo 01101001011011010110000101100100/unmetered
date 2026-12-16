@@ -12,12 +12,14 @@ export function Switch({
   return (
     <SwitchPrimitive.Root
       className={cn(
+        // High contrast themes replace all colors except their own.
+        "forced-colors:data-[state=checked]:bg-[Highlight]",
         "peer inline-flex h-[18px] w-8 shrink-0 items-center rounded-full border border-transparent bg-[var(--control-border)] p-px transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] disabled:opacity-50 data-[state=checked]:bg-[var(--accent)]",
         className,
       )}
       {...props}
     >
-      <SwitchPrimitive.Thumb className="block size-3.5 rounded-full bg-white shadow-sm transition-transform data-[state=checked]:translate-x-3.5 data-[state=checked]:bg-[#101217]" />
+      <SwitchPrimitive.Thumb className="block size-3.5 rounded-full bg-white shadow-sm transition-transform data-[state=checked]:translate-x-3.5 data-[state=checked]:bg-[#101217] forced-colors:bg-[ButtonText]" />
     </SwitchPrimitive.Root>
   );
 }
@@ -80,6 +82,7 @@ export function Segmented<T extends string>({
           value={option.value}
           title={option.title}
           className={cn(
+            "forced-colors:data-[state=on]:bg-[Highlight] forced-colors:data-[state=on]:text-[HighlightText] forced-colors:data-[state=on]:forced-color-adjust-none",
             "inline-flex items-center justify-center gap-1.5 rounded-md px-2.5 font-medium text-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--ring)] data-[state=on]:bg-surface data-[state=on]:text-fg data-[state=on]:shadow-xs [&_svg]:size-3.5",
             size === "sm" ? "h-6 text-xs" : "h-7 text-[12.5px]",
           )}

@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "desktop:dev": "tauri dev",
     "engine:build": "scripts\\build-engine.cmd",
+    "licenses:write": "node scripts/licenses.mjs",
     "desktop:build": "tauri build --config src-tauri/tauri.bundle.conf.json",
     "e2e:build": "cargo build -p unmetered-transcribe-core --example fake_engine && tauri build --debug --no-bundle --config src-tauri/tauri.test.conf.json",
     "e2e": "playwright test"

@@ -5,6 +5,7 @@ fn main() {
         "get_settings",
         "set_theme",
         "open_logs",
+        "open_document",
         "get_hardware",
         "get_models",
         "download_model",

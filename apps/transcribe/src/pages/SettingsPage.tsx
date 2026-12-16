@@ -14,6 +14,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   errorText,
   getMicrophones,
+  openDocument,
   openLogs,
   setDictation,
   setMicrophone,
@@ -162,6 +163,30 @@ export function SettingsPage({
           description="Free and open source (MIT). No account, no tracking."
         >
           <span className="tabular text-muted">Version {info.version}</span>
+        </SettingRow>
+        <SettingRow
+          title="Privacy"
+          description="Nothing you say, add or write leaves this PC."
+        >
+          <Button
+            size="sm"
+            aria-label="Open the privacy policy"
+            onClick={() => void openDocument("privacy").catch(fail)}
+          >
+            Open
+          </Button>
+        </SettingRow>
+        <SettingRow
+          title="Licences"
+          description="The free software this app is built with."
+        >
+          <Button
+            size="sm"
+            aria-label="Open the licences"
+            onClick={() => void openDocument("licences").catch(fail)}
+          >
+            Open
+          </Button>
         </SettingRow>
       </SettingsSection>
     </>

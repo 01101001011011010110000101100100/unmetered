@@ -89,6 +89,8 @@ struct Entry {
     segments: Vec<Segment>,
     /// Where the sound is. `None` for transcripts saved before this was kept.
     media: Option<PathBuf>,
+    /// Where the sound could no longer be read.
+    damaged_at_ms: Option<u64>,
     /// `None` for transcripts loaded from disk, which cannot be run again.
     source: Option<Source>,
 }
@@ -125,6 +127,9 @@ struct Saved {
     /// For listening later. Not used for recordings, which have their own place.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     media: Option<PathBuf>,
+    /// Set when the file could only be read in part.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    damaged_at_ms: Option<u64>,
     segments: Vec<Segment>,
 }
 
@@ -180,6 +185,11 @@ impl Jobs {
                 ..Default::default()
             })),
         }
+    }
+
+    /// Files are being transcribed or waiting for it.
+    pub fn is_busy(&self) -> bool {
+        self.lock().working
     }
 
     pub fn list(&self) -> Vec<Job> {
@@ -427,16 +437,15 @@ impl Jobs {
         path: PathBuf,
         options: Options,
         canceller: &Canceller,
-    ) -> Result<(), String> {
+    ) -> Result<(), Stopped> {
         let Some(model) = self.models.installed_path(options.tier) else {
-            return Err("Its speech model is no longer installed.".into());
+            return Err(Stopped::Failed("Its speech model is no longer installed."));
         };
         if !media_support_installed() {
-            return Err(
+            return Err(Stopped::Failed(
                 "This edition of Windows comes without media support. Install the \
-                Media Feature Pack in Windows Settings, under Optional features."
-                    .into(),
-            );
+                Media Feature Pack in Windows Settings, under Optional features.",
+            ));
         }
         let request = Request {
             model,
@@ -458,7 +467,12 @@ impl Jobs {
             if e != RunError::Cancelled {
                 log::error!("transcribing failed: {e:?}");
             }
-            explain(e).into()
+            match e {
+                RunError::Failed(Failure::Unsupported | Failure::Unreadable) => {
+                    Stopped::Unreadable(explain(e))
+                }
+                _ => Stopped::Failed(explain(e)),
+            }
         })
     }
 
@@ -470,6 +484,7 @@ impl Jobs {
             entry.job.position_ms = 0;
             entry.job.gpu = None;
             entry.job.fell_back = fell_back;
+            entry.damaged_at_ms = None;
         }
     }
 
@@ -488,20 +503,29 @@ impl Jobs {
         }
     }
 
-    fn finish(&self, id: u64, result: Result<(), String>) {
+    fn finish(&self, id: u64, result: Result<(), Stopped>) {
         let mut state = self.lock();
         let cancelled = state
             .running
             .as_ref()
             .is_some_and(|(_, canceller)| canceller.is_cancelled());
         let Ok(entry) = state.find(id) else { return };
+        let result = match result {
+            // Most of a long file may well be fine.
+            Err(Stopped::Unreadable(_)) if !cancelled && !entry.segments.is_empty() => {
+                entry.damaged_at_ms = Some(entry.job.position_ms);
+                Ok(())
+            }
+            result => result,
+        };
         match result {
             Ok(()) => {
                 entry.job.status = Status::Done;
-                entry.job.message = entry
-                    .segments
-                    .is_empty()
-                    .then(|| "No speech was found.".into());
+                entry.job.message = match entry.damaged_at_ms {
+                    Some(at) => Some(damaged(at)),
+                    None if entry.segments.is_empty() => Some("No speech was found.".into()),
+                    None => None,
+                };
                 if let Err(e) = self.save(entry) {
                     log::error!("saving a transcript failed: {:?}", e.kind());
                     entry.job.message = Some(
@@ -511,12 +535,12 @@ impl Jobs {
                     );
                 }
             }
-            Err(message) => {
+            Err(Stopped::Unreadable(message) | Stopped::Failed(message)) => {
                 entry.segments.clear();
                 (entry.job.status, entry.job.message) = if cancelled {
                     (Status::Cancelled, None)
                 } else {
-                    (Status::Failed, Some(message))
+                    (Status::Failed, Some(message.into()))
                 };
             }
         }
@@ -533,6 +557,7 @@ impl Jobs {
             duration_ms: job.duration_ms,
             gpu: job.gpu.clone(),
             media: entry.media.clone().filter(|_| !job.recorded),
+            damaged_at_ms: entry.damaged_at_ms,
             segments: entry.segments.clone(),
         };
         write_atomic(&self.file(job.id), &serde_json::to_vec(&saved)?)
@@ -569,6 +594,7 @@ fn waiting_entry(id: u64, name: String, path: PathBuf, options: &Options) -> Ent
         },
         segments: Vec::new(),
         media: Some(path.clone()),
+        damaged_at_ms: None,
         source: Some(Source {
             path,
             options: options.clone(),
@@ -619,13 +645,34 @@ fn recording_name(id: u64) -> String {
     )
 }
 
+/// Why a file was not transcribed to its end, for the user.
+enum Stopped {
+    /// The sound cannot be read from here on.
+    Unreadable(&'static str),
+    Failed(&'static str),
+}
+
+fn damaged(at_ms: u64) -> String {
+    let seconds = at_ms / 1000;
+    let (h, m, s) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    let at = if h > 0 {
+        format!("{h}:{m:02}:{s:02}")
+    } else {
+        format!("{m}:{s:02}")
+    };
+    format!("The file is damaged or incomplete after {at}. The text ends there.")
+}
+
 pub(crate) fn explain(error: RunError) -> &'static str {
     match error {
         RunError::Cancelled => "Cancelled.",
         RunError::NotStarted => {
             "The speech engine could not be started. Installing the app again may help."
         }
-        RunError::Crashed => "The speech engine stopped unexpectedly. Try again.",
+        RunError::Crashed => {
+            "The speech engine stopped unexpectedly. The PC may be low on memory: close other \
+             programs or choose a smaller model, then try again."
+        }
         RunError::Failed(reason) => match reason {
             Failure::Unreadable => "The file could not be opened. It may have been moved.",
             Failure::Unsupported => {
@@ -746,11 +793,12 @@ fn load_one(path: &Path) -> Option<Entry> {
             duration_ms: saved.duration_ms,
             gpu: saved.gpu,
             fell_back: false,
-            message: None,
+            message: saved.damaged_at_ms.map(damaged),
             sound: false, // set by `row`
         },
         segments: saved.segments,
         media: saved.media,
+        damaged_at_ms: saved.damaged_at_ms,
         source: None,
     })
 }
@@ -898,6 +946,31 @@ pub(crate) mod tests {
         jobs.remove(job.id).unwrap();
         assert!(jobs.list().is_empty());
         assert!(setup.open().list().is_empty());
+    }
+
+    #[test]
+    fn text_before_a_damaged_place_is_kept_and_marked() {
+        let setup = Setup::new();
+        let jobs = setup.open();
+        let script = "say 0 61000  Hello.\nfail unsupported\n";
+        let job = run_one(&jobs, setup.file("cut.ogg", script), false);
+        assert_eq!(job.status, Status::Done);
+        assert!(job.message.as_deref().unwrap().contains("after 1:01."));
+        assert_eq!(jobs.segments(job.id).unwrap().len(), 1);
+        assert_eq!(setup.open().list()[0].message, job.message);
+        assert!(!jobs.is_busy() || wait_idle(&jobs));
+
+        let job = run_one(&jobs, setup.file("bad.ogg", "fail unsupported\n"), false);
+        assert_eq!(job.status, Status::Failed);
+    }
+
+    /// The worker ends a moment after its last file.
+    fn wait_idle(jobs: &Jobs) -> bool {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while jobs.is_busy() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(5));
+        }
+        !jobs.is_busy()
     }
 
     #[test]

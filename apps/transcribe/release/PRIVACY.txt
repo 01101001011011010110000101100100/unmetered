@@ -1,0 +1,63 @@
+Unmetered Transcribe - Privacy policy
+Last updated 16 December 2026, applies to version 0.1.0
+
+Unmetered Transcribe turns speech into text on your PC. Your audio, video and
+text never leave it. There is no account, no tracking and no advertising.
+
+
+WHAT THE APP USES
+
+- Files you add, to transcribe and play them.
+- The microphone, only while you record or dictate. The app shows when it is on.
+- When you dictate: which window is in front, and whether the cursor is in a text
+  field. The app does not read what is in that window and does not record your
+  keys.
+- The clipboard, to insert dictated text. What was on it is put back afterwards.
+  Inserted text is kept out of the Windows clipboard history. If the text can
+  only be copied, it is like any other copied text, and Windows may keep it there.
+- Your processor, memory and graphics card, to recommend a model.
+
+
+WHAT USES THE INTERNET
+
+- Downloading a speech model, only when you press Download or Resume. The model
+  comes from huggingface.co. That site sees your IP address, as with any
+  download, but nothing about you, your files or your text.
+- Support links open your browser, only when you click them.
+- The installer gets Microsoft WebView2 from Microsoft if your PC does not have
+  it. WebView2 is the part of Windows that draws the app's window. Microsoft
+  updates it, and it may send Microsoft diagnostic data according to your Windows
+  settings. Unmetered Labs gets none of it.
+
+Everything else works offline. The app does not look for updates by itself.
+
+
+WHAT IS STORED ON YOUR PC
+
+- Transcripts, and where each added file is: until you delete the row.
+- Recordings: until you delete the row.
+- Dictation: the sound is deleted once it is text. Only the last text is kept, in
+  memory, until you quit the app.
+- Speech models: until you delete them on the Models page.
+- Settings and error logs. Logs never contain audio, text or window names.
+
+They are in these two folders:
+  %LOCALAPPDATA%\com.unmeteredlabs.transcribe
+  %APPDATA%\com.unmeteredlabs.transcribe
+
+They are not encrypted by the app. Anyone who can use your Windows account can
+open them. To delete everything, choose "Delete the application data" when you
+uninstall the app.
+
+
+SALE OR SHARING
+
+The app does not send your data to us, so we cannot sell or share it.
+
+
+CONTACT AND CHANGES
+
+Questions? Open an issue at
+https://github.com/01101001011011010110000101100100/unmetered/issues
+The source code is there too, so you can check all of this.
+If this policy changes, the new version comes with the app and gets a new date.

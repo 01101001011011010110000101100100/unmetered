@@ -136,12 +136,13 @@ fn answer(app: &AppHandle, press: Press) {
                 log::error!("copying the last dictation failed: {e:?}");
             }
         }
+        Press::Quit if app.state::<AppState>().jobs.is_busy() => recording::confirm_stop(app, None),
         Press::Quit => quit(app),
     }
 }
 
 /// Saves a running recording first, and lets a dictation delete its sound.
-fn quit(app: &AppHandle) {
+pub fn quit(app: &AppHandle) {
     let state = app.state::<AppState>();
     state.dictation.cancel();
     state.recorder.stop();

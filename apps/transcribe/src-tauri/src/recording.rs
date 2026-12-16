@@ -2,7 +2,7 @@
 //! window shows it on every page until it ends.
 
 use crate::{
-    AppState,
+    AppState, dictation,
     files::{JobList, list, options},
 };
 use std::sync::PoisonError;
@@ -81,6 +81,30 @@ pub fn confirm_close(window: &Window) {
                 log::error!("closing the window failed: {e}");
             }
         });
+}
+
+/// Asks before the app ends while files are being transcribed.
+pub fn confirm_stop(app: &AppHandle, window: Option<&Window>) {
+    let mut dialog = app
+        .dialog()
+        .message(
+            "Files are still being transcribed. If you close the app now, they are not finished \
+             and have to be added again. Recordings are kept.",
+        )
+        .title("Stop transcribing and close?")
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            "Stop and close".into(),
+            "Keep going".into(),
+        ));
+    if let Some(window) = window {
+        dialog = dialog.parent(window);
+    }
+    let app = app.clone();
+    dialog.show(move |close| {
+        if close {
+            dictation::quit(&app);
+        }
+    });
 }
 
 /// Closing the window must not end dictation, which works without it. When the

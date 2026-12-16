@@ -378,6 +378,18 @@ mod tests {
     }
 
     #[test]
+    fn a_full_disk_ends_the_recording() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("1.wav");
+        fs::write(&path, "").unwrap();
+        // Refuses to be written, as a full disk does.
+        let mut file = File::open(&path).unwrap();
+        let mut source = endless().ok().unwrap();
+        let result = record(source.as_mut(), &mut file, &Live::default());
+        assert_eq!(result, Err(Problem::Disk));
+    }
+
+    #[test]
     fn a_lost_microphone_keeps_what_was_recorded() {
         let dir = tempfile::tempdir().unwrap();
         let recorder = Recorder::default();
