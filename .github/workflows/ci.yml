@@ -43,7 +43,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       # Chromium's new headless mode loads unpacked extensions. Benchmarks
       # are run on demand, not in CI.
-      - run: pnpm --filter @unmetered/tables e2e -- --grep-invert "benchmark|100k-row"
+      - run: pnpm --filter @unmetered/tables e2e --grep-invert "benchmark|100k-row"
       - run: pnpm --filter @unmetered/pdf e2e
       - run: pnpm --filter @unmetered/inspect e2e
       - run: pnpm --filter @unmetered/focus e2e
