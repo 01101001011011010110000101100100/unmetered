@@ -1,0 +1,35 @@
+# Outside the main workspace: it compiles whisper.cpp and needs CMake, LLVM and,
+# with the `vulkan` feature, the Vulkan SDK. Build it with
+# apps/transcribe/scripts/build-engine.cmd.
+[workspace]
+
+[package]
+name = "transcribe-engine"
+description = "Speech engine process of Unmetered Transcribe"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[features]
+vulkan = ["whisper-rs/vulkan"]
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+
+[dependencies]
+serde_json = "1"
+unmetered-transcribe-protocol = { path = "../transcribe-protocol" }
+# `raw-api` only adds the log level type.
+whisper-rs = { version = "=0.16.0", features = ["raw-api"] }
+windows = { version = "0.62", features = [
+  "Win32_Media_MediaFoundation",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Variant",
+] }
+
+[profile.release]
+lto = "thin"
+strip = true

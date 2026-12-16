@@ -102,7 +102,8 @@ fn backup_path(path: &Path) -> PathBuf {
     path.with_extension(format!("unreadable-{stamp}.json"))
 }
 
-fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+/// Replaces a file so that a crash leaves either the old or the new content.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }

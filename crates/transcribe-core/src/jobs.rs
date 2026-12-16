@@ -1,0 +1,929 @@
+//! The list of files and recordings: waiting, in progress and finished. One is
+//! transcribed at a time. Finished transcripts are saved on this PC and stay
+//! until the user removes them. Recordings stay as long as their row does.
+
+use crate::{
+    Segment,
+    engine::{Canceller, Engines, RunError, run},
+    models::{Models, Tier},
+    recorder::repair,
+};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    thread,
+    time::{SystemTime, UNIX_EPOCH},
+};
+use time::{OffsetDateTime, UtcOffset};
+use unmetered_desktop_core::store::write_atomic;
+use unmetered_transcribe_protocol::{Event, Failure, Request};
+
+/// The format of saved transcripts.
+const VERSION: u32 = 1;
+const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_JOBS_WAITING: usize = 200;
+const MAX_EDIT_CHARS: usize = 5000;
+
+/// How to transcribe the files being added.
+#[derive(Clone, Debug)]
+pub struct Options {
+    pub tier: Tier,
+    /// `None` detects the language.
+    pub language: Option<String>,
+    /// Try the graphics card first.
+    pub gpu: bool,
+}
+
+#[derive(Serialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Status {
+    Queued,
+    Running,
+    Done,
+    Failed,
+    Cancelled,
+}
+
+/// One row of the list. The text itself is requested separately.
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct Job {
+    /// Also the time it was added, in milliseconds since 1970.
+    pub id: u64,
+    pub name: String,
+    /// Recorded here, so the sound belongs to this row as well.
+    pub recorded: bool,
+    pub status: Status,
+    pub tier: Tier,
+    /// The chosen language, or the detected one once it is known.
+    pub language: Option<String>,
+    pub position_ms: u64,
+    pub duration_ms: Option<u64>,
+    /// The graphics card that was used. `None` means the processor.
+    pub gpu: Option<String>,
+    /// The graphics card failed, so the processor took over.
+    pub fell_back: bool,
+    /// An explanation for the user.
+    pub message: Option<String>,
+}
+
+struct Entry {
+    job: Job,
+    segments: Vec<Segment>,
+    /// `None` for transcripts loaded from disk, which cannot be run again.
+    source: Option<Source>,
+}
+
+struct Source {
+    path: PathBuf,
+    options: Options,
+}
+
+/// A finished transcript on disk.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Saved {
+    version: u32,
+    id: u64,
+    name: String,
+    tier: Tier,
+    language: Option<String>,
+    duration_ms: Option<u64>,
+    gpu: Option<String>,
+    segments: Vec<Segment>,
+}
+
+/// Cheap to clone; all clones share the same state.
+#[derive(Clone)]
+pub struct Jobs {
+    dir: Arc<Path>,
+    recordings: Arc<Path>,
+    engines: Arc<Engines>,
+    models: Models,
+    state: Arc<Mutex<State>>,
+}
+
+#[derive(Default)]
+struct State {
+    /// Newest first.
+    entries: Vec<Entry>,
+    last_id: u64,
+    running: Option<(u64, Arc<Canceller>)>,
+    working: bool,
+}
+
+impl State {
+    fn new_id(&mut self) -> u64 {
+        self.last_id = now_ms().max(self.last_id + 1);
+        self.last_id
+    }
+
+    fn find(&mut self, id: u64) -> Result<&mut Entry, String> {
+        self.entries
+            .iter_mut()
+            .find(|e| e.job.id == id)
+            .ok_or_else(|| "This file is no longer in the list.".into())
+    }
+}
+
+impl Jobs {
+    /// Loads earlier transcripts from `dir`, and recordings that have none yet
+    /// because the app was closed or crashed. Files that cannot be read are
+    /// left alone and not listed. Call it while nothing is being recorded.
+    pub fn open(dir: PathBuf, recordings: PathBuf, engines: Engines, models: Models) -> Self {
+        let mut entries = load(&dir);
+        recover(&recordings, &mut entries);
+        entries.sort_by_key(|e| std::cmp::Reverse(e.job.id));
+        Self {
+            dir: dir.into(),
+            recordings: recordings.into(),
+            engines: engines.into(),
+            models,
+            state: Arc::new(Mutex::new(State {
+                last_id: entries.first().map_or(0, |e| e.job.id),
+                entries,
+                ..Default::default()
+            })),
+        }
+    }
+
+    pub fn list(&self) -> Vec<Job> {
+        self.lock().entries.iter().map(|e| e.job.clone()).collect()
+    }
+
+    pub fn segments(&self, id: u64) -> Result<Vec<Segment>, String> {
+        Ok(self.lock().find(id)?.segments.clone())
+    }
+
+    /// The file name without its extension, for suggesting an export name.
+    pub fn title(&self, id: u64) -> Result<String, String> {
+        let Job { name, recorded, .. } = self.lock().find(id)?.job.clone();
+        if recorded {
+            return Ok(name); // has no extension
+        }
+        let stem = Path::new(&name).file_stem();
+        Ok(stem.map_or(name.clone(), |s| s.to_string_lossy().into_owned()))
+    }
+
+    pub fn add(&self, paths: Vec<PathBuf>, options: &Options) -> Result<(), String> {
+        let files: Vec<_> = paths.into_iter().filter(|p| p.is_file()).collect();
+        if files.is_empty() {
+            return Err("No files were added. Folders are not supported.".into());
+        }
+        let mut state = self.lock();
+        let waiting = state
+            .entries
+            .iter()
+            .filter(|e| e.job.status == Status::Queued)
+            .count();
+        if waiting + files.len() > MAX_JOBS_WAITING {
+            return Err(format!(
+                "At most {MAX_JOBS_WAITING} files can wait at the same time."
+            ));
+        }
+        for path in files {
+            let name = path.file_name().unwrap_or(path.as_os_str());
+            let name = name.to_string_lossy().into_owned();
+            let id = state.new_id();
+            state
+                .entries
+                .insert(0, waiting_entry(id, name, path, options));
+        }
+        self.start_worker(&mut state)
+    }
+
+    /// An id for a new recording and the file it belongs in.
+    pub fn new_recording(&self) -> (u64, PathBuf) {
+        let id = self.lock().new_id();
+        (id, self.recording_file(id))
+    }
+
+    /// Queues a recording made with `new_recording`. Never refused because of
+    /// a long queue, since it exists only here.
+    pub fn add_recording(&self, id: u64, length_ms: u64, options: &Options) -> Result<(), String> {
+        let path = self.recording_file(id);
+        let mut entry = waiting_entry(id, recording_name(id), path, options);
+        entry.job.recorded = true;
+        entry.job.duration_ms = Some(length_ms);
+        let mut state = self.lock();
+        state.entries.insert(0, entry);
+        self.start_worker(&mut state)
+    }
+
+    /// The sound of a recording.
+    pub fn recording(&self, id: u64) -> Result<PathBuf, String> {
+        if self.lock().find(id)?.job.recorded {
+            Ok(self.recording_file(id))
+        } else {
+            Err("This file was not recorded here.".into())
+        }
+    }
+
+    pub fn cancel(&self, id: u64) -> Result<(), String> {
+        let mut state = self.lock();
+        if let Some((running, canceller)) = &state.running
+            && *running == id
+        {
+            canceller.cancel();
+            return Ok(());
+        }
+        let job = &mut state.find(id)?.job;
+        if job.status == Status::Queued {
+            job.status = Status::Cancelled;
+        }
+        Ok(())
+    }
+
+    /// Starts again with the current options, as the old ones may have been
+    /// the problem.
+    pub fn retry(&self, id: u64, options: &Options) -> Result<(), String> {
+        let mut state = self.lock();
+        let entry = state.find(id)?;
+        let again = matches!(entry.job.status, Status::Failed | Status::Cancelled);
+        let Some(source) = entry.source.as_mut().filter(|_| again) else {
+            return Err("This file cannot be started again.".into());
+        };
+        source.options = options.clone();
+        entry.job.tier = options.tier;
+        entry.job.language = options.language.clone();
+        entry.job.status = Status::Queued;
+        entry.job.message = None;
+        self.start_worker(&mut state)
+    }
+
+    /// Takes the row off the list and deletes its transcript and, if it was
+    /// recorded here, its sound. Files added by the user are never touched.
+    pub fn remove(&self, id: u64) -> Result<(), String> {
+        let mut state = self.lock();
+        let job = &state.find(id)?.job;
+        if job.status == Status::Running {
+            return Err("This file is still being transcribed. Cancel it first.".into());
+        }
+        // The sound goes first: a transcript without it still works.
+        let sound = job.recorded.then(|| self.recording_file(id));
+        for file in sound.into_iter().chain([self.file(id)]) {
+            match fs::remove_file(file) {
+                Err(e) if e.kind() != io::ErrorKind::NotFound => {
+                    log::error!("deleting a transcript failed: {:?}", e.kind());
+                    return Err("It could not be deleted. Try again.".into());
+                }
+                _ => {}
+            }
+        }
+        state.entries.retain(|e| e.job.id != id);
+        Ok(())
+    }
+
+    /// Replaces the text of one segment and saves the transcript.
+    pub fn edit(&self, id: u64, index: usize, text: &str) -> Result<(), String> {
+        if text.chars().count() > MAX_EDIT_CHARS {
+            return Err(format!(
+                "One section can have at most {MAX_EDIT_CHARS} characters."
+            ));
+        }
+        let mut state = self.lock();
+        let entry = state.find(id)?;
+        if entry.job.status != Status::Done {
+            return Err("Only finished transcripts can be edited.".into());
+        }
+        let segment = entry
+            .segments
+            .get_mut(index)
+            .ok_or("This section no longer exists.")?;
+        // The leading space says that the language separates words by spaces.
+        let space = if segment.text.starts_with(' ') {
+            " "
+        } else {
+            ""
+        };
+        let words: Vec<_> = text.split_whitespace().collect();
+        let new = format!("{space}{}", words.join(" "));
+        let old = std::mem::replace(&mut segment.text, new);
+        if let Err(e) = self.save(entry) {
+            log::error!("saving an edited transcript failed: {:?}", e.kind());
+            entry.segments[index].text = old;
+            return Err("Your change could not be saved. Check that the disk is not full.".into());
+        }
+        Ok(())
+    }
+
+    fn start_worker(&self, state: &mut State) -> Result<(), String> {
+        if state.working {
+            return Ok(());
+        }
+        let this = self.clone();
+        thread::Builder::new()
+            .name("transcribe".into())
+            .spawn(move || this.work())
+            .map_err(|_| "Transcribing could not be started. Try again.")?;
+        // The worker waits for the lock, so this is set before it looks.
+        state.working = true;
+        Ok(())
+    }
+
+    /// Runs waiting files, oldest first, until none are left.
+    fn work(&self) {
+        loop {
+            let canceller = Arc::new(Canceller::default());
+            let (id, path, options) = {
+                let mut state = self.lock();
+                state.running = None;
+                let next = state
+                    .entries
+                    .iter()
+                    .rposition(|e| e.job.status == Status::Queued);
+                let Some(index) = next else {
+                    state.working = false;
+                    return;
+                };
+                let entry = &mut state.entries[index];
+                let Some(Source { path, options }) = &entry.source else {
+                    entry.job.status = Status::Failed; // never queued without one
+                    continue;
+                };
+                let (path, options) = (path.clone(), options.clone());
+                entry.job.status = Status::Running;
+                let id = entry.job.id;
+                state.running = Some((id, canceller.clone()));
+                (id, path, options)
+            };
+            let result = self.transcribe(id, path, options, &canceller);
+            self.finish(id, result);
+        }
+    }
+
+    fn transcribe(
+        &self,
+        id: u64,
+        path: PathBuf,
+        options: Options,
+        canceller: &Canceller,
+    ) -> Result<(), String> {
+        let Some(model) = self.models.installed_path(options.tier) else {
+            return Err("Its speech model is no longer installed.".into());
+        };
+        if !media_support_installed() {
+            return Err(
+                "This edition of Windows comes without media support. Install the \
+                Media Feature Pack in Windows Settings, under Optional features."
+                    .into(),
+            );
+        }
+        let request = Request {
+            model,
+            media: path,
+            language: options.language.clone(),
+            threads: threads(),
+        };
+        let attempt = |program: &Path, fell_back: bool| {
+            self.reset(id, options.language.clone(), fell_back);
+            run(program, &request, canceller, |event| {
+                self.on_event(id, event)
+            })
+        };
+        let mut result = if options.gpu {
+            attempt(&self.engines.gpu, false)
+        } else {
+            attempt(&self.engines.cpu, false)
+        };
+        let gpu_problem = match result {
+            Err(RunError::NotStarted | RunError::Crashed) => true,
+            Err(RunError::Failed(reason)) => reason.depends_on_gpu(),
+            _ => false,
+        };
+        if options.gpu && gpu_problem {
+            log::warn!("the graphics card failed ({result:?}); using the processor");
+            result = attempt(&self.engines.cpu, true);
+        }
+        result.map_err(|e| {
+            if e != RunError::Cancelled {
+                log::error!("transcribing failed: {e:?}");
+            }
+            explain(e).into()
+        })
+    }
+
+    /// Clears what an earlier attempt produced.
+    fn reset(&self, id: u64, language: Option<String>, fell_back: bool) {
+        if let Ok(entry) = self.lock().find(id) {
+            entry.segments.clear();
+            entry.job.language = language;
+            entry.job.position_ms = 0;
+            entry.job.gpu = None;
+            entry.job.fell_back = fell_back;
+        }
+    }
+
+    fn on_event(&self, id: u64, event: Event) {
+        let mut state = self.lock();
+        let Ok(entry) = state.find(id) else { return };
+        match event {
+            Event::Started { gpu, duration_ms } => {
+                entry.job.gpu = gpu;
+                entry.job.duration_ms = duration_ms;
+            }
+            Event::Language { code } => entry.job.language = Some(code),
+            Event::Progress { position_ms } => entry.job.position_ms = position_ms,
+            Event::Segment(segment) => entry.segments.push(segment),
+            Event::Done | Event::Failed { .. } => {}
+        }
+    }
+
+    fn finish(&self, id: u64, result: Result<(), String>) {
+        let mut state = self.lock();
+        let cancelled = state
+            .running
+            .as_ref()
+            .is_some_and(|(_, canceller)| canceller.is_cancelled());
+        let Ok(entry) = state.find(id) else { return };
+        match result {
+            Ok(()) => {
+                entry.job.status = Status::Done;
+                entry.job.message = entry
+                    .segments
+                    .is_empty()
+                    .then(|| "No speech was found.".into());
+                if let Err(e) = self.save(entry) {
+                    log::error!("saving a transcript failed: {:?}", e.kind());
+                    entry.job.message = Some(
+                        "The transcript could not be saved on this PC. Export it before you \
+                         close the app."
+                            .into(),
+                    );
+                }
+            }
+            Err(message) => {
+                entry.segments.clear();
+                (entry.job.status, entry.job.message) = if cancelled {
+                    (Status::Cancelled, None)
+                } else {
+                    (Status::Failed, Some(message))
+                };
+            }
+        }
+    }
+
+    fn save(&self, entry: &Entry) -> io::Result<()> {
+        let job = &entry.job;
+        let saved = Saved {
+            version: VERSION,
+            id: job.id,
+            name: job.name.clone(),
+            tier: job.tier,
+            language: job.language.clone(),
+            duration_ms: job.duration_ms,
+            gpu: job.gpu.clone(),
+            segments: entry.segments.clone(),
+        };
+        write_atomic(&self.file(job.id), &serde_json::to_vec(&saved)?)
+    }
+
+    fn file(&self, id: u64) -> PathBuf {
+        self.dir.join(format!("{id}.json"))
+    }
+
+    fn recording_file(&self, id: u64) -> PathBuf {
+        self.recordings.join(format!("{id}.wav"))
+    }
+
+    fn lock(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+fn waiting_entry(id: u64, name: String, path: PathBuf, options: &Options) -> Entry {
+    Entry {
+        job: Job {
+            id,
+            name,
+            recorded: false,
+            status: Status::Queued,
+            tier: options.tier,
+            language: options.language.clone(),
+            position_ms: 0,
+            duration_ms: None,
+            gpu: None,
+            fell_back: false,
+            message: None,
+        },
+        segments: Vec::new(),
+        source: Some(Source {
+            path,
+            options: options.clone(),
+        }),
+    }
+}
+
+/// The local time at which the recording began. Also a valid file name.
+fn recording_name(id: u64) -> String {
+    let Ok(began) = OffsetDateTime::from_unix_timestamp((id / 1000) as i64) else {
+        return "Recording".into();
+    };
+    let began = began.to_offset(UtcOffset::local_offset_at(began).unwrap_or(UtcOffset::UTC));
+    format!(
+        "Recording {} {:02}.{:02}",
+        began.date(),
+        began.hour(),
+        began.minute()
+    )
+}
+
+fn explain(error: RunError) -> &'static str {
+    match error {
+        RunError::Cancelled => "Cancelled.",
+        RunError::NotStarted => {
+            "The speech engine could not be started. Installing the app again may help."
+        }
+        RunError::Crashed => "The speech engine stopped unexpectedly. Try again.",
+        RunError::Failed(reason) => match reason {
+            Failure::Unreadable => "The file could not be opened. It may have been moved.",
+            Failure::Unsupported => {
+                "Windows cannot play this file, so it cannot be transcribed. It may be damaged \
+                 or protected. Converting it to MP3 or MP4 can help."
+            }
+            Failure::NoAudio => "This file has no sound.",
+            Failure::Model => {
+                "The speech model could not be loaded. Delete it on the Models page and \
+                 download it again."
+            }
+            Failure::NoGpu => "The graphics card could not be used.",
+            Failure::Processor => "This PC's processor is too old for the speech engine.",
+            Failure::Engine => {
+                "The file could not be transcribed. The PC may be low on memory; a smaller \
+                 model can help."
+            }
+        },
+    }
+}
+
+/// About one thread per processor core, which is fastest for Whisper.
+fn threads() -> u16 {
+    let logical = thread::available_parallelism().map_or(2, |n| n.get());
+    (logical / 2).clamp(1, 8) as u16
+}
+
+/// Windows "N" editions come without the parts that read media files.
+fn media_support_installed() -> bool {
+    !cfg!(windows)
+        || std::env::var_os("SystemRoot").is_some_and(|root| {
+            let system = PathBuf::from(root).join("System32");
+            ["mfplat.dll", "mfreadwrite.dll"]
+                .iter()
+                .all(|dll| system.join(dll).is_file())
+        })
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+fn load(dir: &Path) -> Vec<Entry> {
+    let Ok(files) = fs::read_dir(dir) else {
+        return Vec::new(); // nothing has been saved yet
+    };
+    files
+        .filter_map(|file| {
+            let path = file.ok()?.path();
+            if path.extension()? != "json" {
+                return None;
+            }
+            let entry = load_one(&path);
+            if entry.is_none() {
+                log::warn!("a saved transcript could not be read and was left alone");
+            }
+            entry
+        })
+        .collect()
+}
+
+/// Marks recordings among `entries` and adds those without a transcript.
+fn recover(dir: &Path, entries: &mut Vec<Entry>) {
+    let Ok(files) = fs::read_dir(dir) else {
+        return; // nothing has been recorded yet
+    };
+    for path in files.filter_map(|file| Some(file.ok()?.path())) {
+        let id = path
+            .extension()
+            .filter(|extension| *extension == "wav")
+            .and_then(|_| path.file_stem()?.to_str()?.parse::<u64>().ok());
+        let Some(id) = id else { continue };
+        if let Some(entry) = entries.iter_mut().find(|e| e.job.id == id) {
+            entry.job.recorded = true;
+            continue;
+        }
+        let length = match repair(&path) {
+            Ok(Some(length)) => length,
+            Ok(None) => continue,
+            Err(e) => {
+                log::warn!("a recording could not be recovered: {:?}", e.kind());
+                continue;
+            }
+        };
+        // `retry` replaces these options.
+        let options = Options {
+            tier: Tier::Fast,
+            language: None,
+            gpu: false,
+        };
+        let mut entry = waiting_entry(id, recording_name(id), path, &options);
+        entry.job.recorded = true;
+        entry.job.duration_ms = Some(length);
+        entry.job.status = Status::Cancelled;
+        entry.job.message = Some("Not transcribed yet.".into());
+        entries.push(entry);
+    }
+}
+
+fn load_one(path: &Path) -> Option<Entry> {
+    if fs::metadata(path).ok()?.len() > MAX_FILE_BYTES {
+        return None;
+    }
+    let saved: Saved = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+    let named_after_id = path.file_stem()?.to_str()? == saved.id.to_string();
+    (saved.version == VERSION && named_after_id).then_some(Entry {
+        job: Job {
+            id: saved.id,
+            name: saved.name,
+            recorded: false,
+            status: Status::Done,
+            tier: saved.tier,
+            language: saved.language,
+            position_ms: 0,
+            duration_ms: saved.duration_ms,
+            gpu: saved.gpu,
+            fell_back: false,
+            message: None,
+        },
+        segments: saved.segments,
+        source: None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::catalog;
+    use std::time::{Duration, Instant};
+
+    /// Built by `cargo test` from `examples/fake_engine.rs`.
+    fn fake_engine() -> PathBuf {
+        let test = std::env::current_exe().unwrap();
+        let name = format!("examples/fake_engine{}", std::env::consts::EXE_SUFFIX);
+        // How deep the test itself lies depends on the version of Cargo.
+        test.ancestors()
+            .map(|dir| dir.join(&name))
+            .find(|path| path.is_file())
+            .expect("cargo test builds the examples")
+    }
+
+    struct Setup {
+        dir: tempfile::TempDir,
+        engines: Engines,
+    }
+
+    impl Setup {
+        fn new() -> Self {
+            let dir = tempfile::tempdir().unwrap();
+            let cpu = fake_engine();
+            // The fake behaves like the graphics build when named like it.
+            let gpu = dir.path().join("gpu").join(cpu.file_name().unwrap());
+            fs::create_dir_all(gpu.parent().unwrap()).unwrap();
+            fs::copy(&cpu, &gpu).unwrap();
+            fs::create_dir_all(dir.path().join("models")).unwrap();
+            fs::write(dir.path().join("models/ggml-base.bin"), "model").unwrap();
+            Self {
+                dir,
+                engines: Engines { cpu, gpu },
+            }
+        }
+
+        fn open(&self) -> Jobs {
+            let mut models = catalog();
+            for m in &mut models {
+                m.bytes = 5;
+            }
+            let models = Models::new(self.dir.path().join("models"), models);
+            let transcripts = self.dir.path().join("transcripts");
+            let recordings = self.dir.path().join("recordings");
+            Jobs::open(transcripts, recordings, self.engines.clone(), models)
+        }
+
+        /// A "media file" whose lines tell the fake engine what to do.
+        fn file(&self, name: &str, script: &str) -> PathBuf {
+            let path = self.dir.path().join(name);
+            fs::write(&path, script).unwrap();
+            path
+        }
+    }
+
+    fn options(gpu: bool) -> Options {
+        Options {
+            tier: Tier::Fast,
+            language: None,
+            gpu,
+        }
+    }
+
+    fn wait(jobs: &Jobs, until: impl Fn(&[Job]) -> bool) -> Vec<Job> {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        loop {
+            let list = jobs.list();
+            if until(&list) {
+                return list;
+            }
+            assert!(Instant::now() < deadline, "timed out: {list:?}");
+            thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    fn ended(list: &[Job]) -> bool {
+        list.iter()
+            .all(|j| !matches!(j.status, Status::Queued | Status::Running))
+    }
+
+    fn run_one(jobs: &Jobs, path: PathBuf, gpu: bool) -> Job {
+        jobs.add(vec![path], &options(gpu)).unwrap();
+        wait(jobs, ended).remove(0)
+    }
+
+    const HELLO: &str = "say 0 1000  Hello\nsay 1000 2000  world.\nlanguage en\ndone\n";
+
+    #[test]
+    fn a_transcript_is_kept_edited_and_removed() {
+        let setup = Setup::new();
+        let jobs = setup.open();
+        let job = run_one(&jobs, setup.file("talk.mp3", HELLO), false);
+        assert_eq!(job.status, Status::Done);
+        assert_eq!(job.language.as_deref(), Some("en"));
+        assert_eq!(job.duration_ms, Some(2000));
+        assert_eq!(jobs.segments(job.id).unwrap()[0].text, " Hello");
+        assert_eq!(jobs.title(job.id).unwrap(), "talk");
+
+        jobs.edit(job.id, 0, "  Good\nmorning ").unwrap();
+        assert!(jobs.edit(job.id, 2, "x").is_err());
+        assert!(jobs.edit(job.id, 0, &"x".repeat(5001)).is_err());
+        drop(jobs);
+
+        let jobs = setup.open();
+        assert_eq!(jobs.list().len(), 1);
+        assert_eq!(jobs.segments(job.id).unwrap()[0].text, " Good morning");
+        assert!(jobs.retry(job.id, &options(false)).is_err());
+        jobs.remove(job.id).unwrap();
+        assert!(jobs.list().is_empty());
+        assert!(setup.open().list().is_empty());
+    }
+
+    #[test]
+    fn failures_are_explained_and_do_not_stop_the_queue() {
+        let setup = Setup::new();
+        let jobs = setup.open();
+        let files = vec![
+            setup.file("a.mp3", "fail noAudio\n"),
+            setup.file("b.mp3", "say 0 1 half\ncrash\n"),
+            setup.file("c.mp3", "nonsense\n"),
+            setup.file("d.mp3", HELLO),
+        ];
+        jobs.add(files, &options(false)).unwrap();
+        let list = wait(&jobs, ended);
+        let of = |name: &str| list.iter().find(|j| j.name == name).unwrap();
+        assert_eq!(
+            of("a.mp3").message.as_deref(),
+            Some("This file has no sound.")
+        );
+        for name in ["b.mp3", "c.mp3"] {
+            assert_eq!(of(name).status, Status::Failed);
+            assert!(jobs.segments(of(name).id).unwrap().is_empty());
+        }
+        assert_eq!(of("d.mp3").status, Status::Done);
+    }
+
+    #[test]
+    fn the_processor_takes_over_when_the_graphics_card_fails() {
+        let mut setup = Setup::new();
+        for script in ["gpu-crash\n", "gpu-fail noGpu\n"] {
+            let jobs = setup.open();
+            let file = setup.file("a.mp3", &format!("say 0 1 x\n{script}{HELLO}"));
+            let job = run_one(&jobs, file, true);
+            assert_eq!(job.status, Status::Done);
+            assert!(job.fell_back && job.gpu.is_none());
+            // Nothing from the failed attempt is left over.
+            assert_eq!(jobs.segments(job.id).unwrap().len(), 3);
+            jobs.remove(job.id).unwrap();
+        }
+        setup.engines.gpu = "missing.exe".into();
+        let jobs = setup.open();
+        assert!(run_one(&jobs, setup.file("b.mp3", HELLO), true).fell_back);
+    }
+
+    #[test]
+    fn a_working_graphics_card_is_reported() {
+        let setup = Setup::new();
+        let jobs = setup.open();
+        let job = run_one(&jobs, setup.file("a.mp3", HELLO), true);
+        assert_eq!(job.gpu.as_deref(), Some("Fake GPU"));
+        assert!(!job.fell_back);
+        // A problem with the file itself is not blamed on the card.
+        let job = run_one(&jobs, setup.file("b.mp3", "fail unsupported\n"), true);
+        assert!(job.status == Status::Failed && !job.fell_back);
+    }
+
+    #[test]
+    fn running_and_waiting_files_can_be_cancelled_and_retried() {
+        let setup = Setup::new();
+        let jobs = setup.open();
+        let slow = setup.file("slow.mp3", "say 0 1 x\nwait\n");
+        let next = setup.file("next.mp3", HELLO);
+        jobs.add(vec![slow.clone(), next], &options(false)).unwrap();
+        let list = wait(&jobs, |l| l[1].status == Status::Running);
+        let (next, running) = (list[0].id, list[1].id);
+        assert!(jobs.remove(running).is_err());
+        jobs.cancel(next).unwrap();
+        jobs.cancel(running).unwrap();
+        let list = wait(&jobs, ended);
+        assert!(list.iter().all(|j| j.status == Status::Cancelled));
+
+        fs::write(&slow, HELLO).unwrap();
+        jobs.retry(running, &options(true)).unwrap();
+        let list = wait(&jobs, ended);
+        assert_eq!(list[1].status, Status::Done);
+        assert!(list[1].gpu.is_some()); // the new options were used
+        assert_eq!(list[0].status, Status::Cancelled);
+    }
+
+    #[test]
+    fn a_missing_model_or_folder_is_explained() {
+        let setup = Setup::new();
+        let jobs = setup.open();
+        let folder = setup.dir.path().to_owned();
+        assert!(jobs.add(vec![folder], &options(false)).is_err());
+        fs::remove_file(setup.dir.path().join("models/ggml-base.bin")).unwrap();
+        let job = run_one(&jobs, setup.file("a.mp3", HELLO), false);
+        assert!(job.message.unwrap().contains("no longer installed"));
+    }
+
+    /// What the recorder leaves behind when the app is closed unexpectedly.
+    fn interrupted(path: &Path) {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        let mut bytes = b"RIFF".to_vec();
+        bytes.resize(44 + 32_000, 0);
+        fs::write(path, bytes).unwrap();
+    }
+
+    #[test]
+    fn recordings_live_and_go_with_their_row() {
+        let setup = Setup::new();
+        let jobs = setup.open();
+        let (id, path) = jobs.new_recording();
+        interrupted(&path);
+        jobs.add_recording(id, 1000, &options(false)).unwrap();
+        let job = wait(&jobs, ended).remove(0);
+        assert!(job.recorded && job.status == Status::Done);
+        assert_eq!(jobs.title(id).unwrap(), job.name);
+        assert!(job.name.starts_with("Recording 20"));
+        assert_eq!(jobs.recording(id).unwrap(), path);
+
+        let jobs = setup.open();
+        assert_eq!(jobs.list().len(), 1);
+        assert!(jobs.list()[0].recorded);
+        jobs.remove(id).unwrap();
+        assert!(!path.exists());
+
+        // The user's own files stay, and cannot be exported as recordings.
+        let own = setup.file("own.mp3", HELLO);
+        let job = run_one(&jobs, own.clone(), false);
+        assert!(jobs.recording(job.id).is_err());
+        jobs.remove(job.id).unwrap();
+        assert!(own.exists());
+    }
+
+    #[test]
+    fn an_interrupted_recording_is_listed_and_can_be_transcribed() {
+        let setup = Setup::new();
+        let (id, path) = setup.open().new_recording();
+        interrupted(&path);
+        fs::write(path.with_file_name("notes.txt"), "not ours").unwrap();
+
+        let jobs = setup.open();
+        let list = jobs.list();
+        assert_eq!((list.len(), list[0].id), (1, id));
+        assert_eq!(list[0].duration_ms, Some(1000));
+        assert!(list[0].message.is_some());
+        assert!(jobs.new_recording().0 > id);
+        jobs.retry(id, &options(false)).unwrap();
+        assert_eq!(wait(&jobs, ended)[0].status, Status::Done);
+    }
+
+    #[test]
+    fn damaged_transcripts_are_left_alone() {
+        let setup = Setup::new();
+        let dir = setup.dir.path().join("transcripts");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("1.json"), "{ broken").unwrap();
+        assert!(setup.open().list().is_empty());
+        assert!(dir.join("1.json").exists());
+    }
+}

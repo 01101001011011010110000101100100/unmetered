@@ -27,7 +27,7 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -46,6 +46,12 @@ jobs:
       - run: cargo test --workspace --locked
       - run: pnpm --filter @unmetered/transcribe e2e:build
       - run: pnpm --filter @unmetered/transcribe e2e
+      # The speech engines need the Vulkan SDK; CMake, Ninja and LLVM are there.
+      - run: choco install vulkan-sdk --yes --no-progress
+      - run: cargo fmt --check --manifest-path crates/transcribe-engine/Cargo.toml
+      - run: pnpm --filter @unmetered/transcribe engine:build
+        env:
+          UNMETERED_ENGINE_TARGET: C:\e
       - run: pnpm --filter @unmetered/transcribe desktop:build
       - uses: actions/upload-artifact@v7
         with:

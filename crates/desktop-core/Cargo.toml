@@ -12,9 +12,23 @@ workspace = true
 
 [dependencies]
 log = { version = "0.4", features = ["std"] }
+# native-tls uses Windows' own TLS and certificates, which keeps the app small.
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "system-proxy"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.11"
 time = { version = "0.3", features = ["formatting"] }
+tokio = { version = "1", features = ["net", "rt", "time"] }
+tokio-util = "0.7"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Graphics_Dxgi",
+  "Win32_Graphics_Dxgi_Common",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Registry",
+  "Win32_System_SystemInformation",
+] }
 
 [dev-dependencies]
 tempfile = "3"

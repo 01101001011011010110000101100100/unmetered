@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use unmetered_desktop_core::store::Document;
+use unmetered_transcribe_core::models::Tier;
 
 const VERSION: u32 = 1;
 
@@ -28,6 +29,12 @@ impl Theme {
 pub struct Settings {
     version: u32,
     pub theme: Theme,
+    /// `None` until the user chooses a model.
+    pub tier: Option<Tier>,
+    /// A Whisper language code. `None` detects the language.
+    pub language: Option<String>,
+    /// Use the graphics card where possible.
+    pub gpu: bool,
 }
 
 impl Default for Settings {
@@ -35,20 +42,28 @@ impl Default for Settings {
         Self {
             version: VERSION,
             theme: Theme::default(),
+            tier: None,
+            language: None,
+            gpu: true,
         }
     }
 }
 
 impl Document for Settings {
     fn validate(&self) -> Result<(), String> {
-        if self.version == VERSION {
-            Ok(())
-        } else {
-            Err(format!(
+        if self.version != VERSION {
+            return Err(format!(
                 "settings version {} is not supported",
                 self.version
-            ))
+            ));
         }
+        let is_code = |code: &str| {
+            matches!(code.len(), 2..=3) && code.bytes().all(|b| b.is_ascii_lowercase())
+        };
+        if !self.language.as_deref().is_none_or(is_code) {
+            return Err("the language is not a language code".into());
+        }
+        Ok(())
     }
 }
 
@@ -63,7 +78,28 @@ mod tests {
             ..Default::default()
         };
         let json = serde_json::to_string(&settings).unwrap();
-        assert_eq!(json, r#"{"version":1,"theme":"dark"}"#);
+        assert_eq!(
+            json,
+            r#"{"version":1,"theme":"dark","tier":null,"language":null,"gpu":true}"#
+        );
+    }
+
+    #[test]
+    fn settings_from_version_0_1_still_load() {
+        let old: Settings = serde_json::from_str(r#"{"version":1,"theme":"dark"}"#).unwrap();
+        assert!(old.gpu && old.tier.is_none());
+        assert_eq!(old.validate(), Ok(()));
+    }
+
+    #[test]
+    fn only_language_codes_are_accepted() {
+        for (code, valid) in [("en", true), ("yue", true), ("", false), ("../x", false)] {
+            let settings = Settings {
+                language: Some(code.into()),
+                ..Default::default()
+            };
+            assert_eq!(settings.validate().is_ok(), valid, "{code}");
+        }
     }
 
     #[test]

@@ -2,6 +2,7 @@ import {
   Button,
   SettingRow,
   SettingsSection,
+  Switch,
   ThemeSelect,
   useToast,
 } from "@unmetered/ui";
@@ -9,6 +10,7 @@ import { FolderOpen } from "lucide-react";
 import {
   errorText,
   openLogs,
+  setOptions,
   setTheme,
   type AppInfo,
   type Settings,
@@ -43,6 +45,21 @@ export function SettingsPage({
           <ThemeSelect
             value={settings.theme}
             onChange={(theme) => void setTheme(theme).then(onChange, fail)}
+          />
+        </SettingRow>
+      </SettingsSection>
+      <SettingsSection title="Transcribing">
+        <SettingRow
+          title="Use the graphics card"
+          htmlFor="gpu"
+          description="Much faster. Turn it off to keep the card free for games or other work. Applies to files you add from now on."
+        >
+          <Switch
+            id="gpu"
+            checked={settings.gpu}
+            onCheckedChange={(gpu) =>
+              void setOptions({ ...settings, gpu }).then(onChange, fail)
+            }
           />
         </SettingRow>
       </SettingsSection>

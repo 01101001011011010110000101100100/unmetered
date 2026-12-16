@@ -1,5 +1,7 @@
 //! Building blocks shared by Unmetered Labs desktop apps. Independent of Tauri
 //! so that everything here can be tested without a window.
 
+pub mod download;
+pub mod hardware;
 pub mod logging;
 pub mod store;

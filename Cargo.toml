@@ -1,7 +1,13 @@
 # Desktop applications. Browser extensions do not use Cargo.
 [workspace]
-members = ["crates/desktop-core", "apps/transcribe/src-tauri"]
-exclude = ["spikes"]
+members = [
+  "crates/desktop-core",
+  "crates/transcribe-core",
+  "crates/transcribe-protocol",
+  "apps/transcribe/src-tauri",
+]
+# The engine compiles whisper.cpp and needs extra tools, so it builds separately.
+exclude = ["crates/transcribe-engine", "spikes"]
 resolver = "3"
 
 [workspace.package]

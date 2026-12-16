@@ -40,7 +40,9 @@ async function freePort(): Promise<number> {
   return address.port;
 }
 
-export function start(dir: string, port?: number): ChildProcess {
+type Env = Record<string, string>;
+
+export function start(dir: string, port?: number, env?: Env): ChildProcess {
   if (!existsSync(EXE))
     throw new Error(
       "Run `pnpm --filter @unmetered/transcribe e2e:build` first",
@@ -52,6 +54,7 @@ export function start(dir: string, port?: number): ChildProcess {
       UNMETERED_TEST_DATA_DIR: dir,
       WEBVIEW2_USER_DATA_FOLDER: path.join(dir, "webview"),
       ...(port && { UNMETERED_TEST_DEBUG_PORT: String(port) }),
+      ...env,
     },
   });
 }
@@ -65,9 +68,9 @@ async function stop(app: ChildProcess) {
 }
 
 /** Starts the real desktop app and attaches to its window. */
-export async function launch(dir: string) {
+export async function launch(dir: string, env?: Env) {
   const port = await freePort();
-  const app = start(dir, port);
+  const app = start(dir, port, env);
   const deadline = Date.now() + 30_000;
   for (;;) {
     if (app.exitCode !== null)

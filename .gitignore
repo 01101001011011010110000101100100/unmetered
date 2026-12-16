@@ -5,6 +5,8 @@ coverage/
 /target/
 apps/transcribe/dist/
 apps/transcribe/src-tauri/gen/
+apps/transcribe/src-tauri/binaries/
+crates/transcribe-engine/target/
 apps/transcribe/e2e/.results/
 .pnpm-store/
 **/AGENTS.md

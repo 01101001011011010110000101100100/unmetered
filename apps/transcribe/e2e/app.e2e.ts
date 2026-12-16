@@ -37,6 +37,10 @@ test("works by keyboard", async () => {
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Transcribe" })).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(
+    page.getByRole("button", { name: "Models", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Settings" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(heading).toHaveText("Settings");
@@ -81,6 +85,9 @@ test("the theme applies at once and survives a restart", async () => {
   expect(JSON.parse(readFileSync(settingsFile(), "utf8"))).toEqual({
     version: 1,
     theme: "dark",
+    tier: null,
+    language: null,
+    gpu: true,
   });
 
   await running?.close();

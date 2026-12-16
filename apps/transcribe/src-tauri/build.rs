@@ -1,6 +1,30 @@
 fn main() {
     // Declaring the commands makes each one need an explicit permission.
-    let commands = &["app_info", "get_settings", "set_theme", "open_logs"];
+    let commands = &[
+        "app_info",
+        "get_settings",
+        "set_theme",
+        "open_logs",
+        "get_hardware",
+        "get_models",
+        "download_model",
+        "cancel_download",
+        "delete_model",
+        "get_jobs",
+        "pick_files",
+        "set_options",
+        "cancel_job",
+        "retry_job",
+        "remove_job",
+        "get_transcript",
+        "edit_segment",
+        "transcript_text",
+        "export_transcript",
+        "start_recording",
+        "stop_recording",
+        "get_recording",
+        "export_recording",
+    ];
     tauri_build::try_build(
         tauri_build::Attributes::new()
             .app_manifest(tauri_build::AppManifest::new().commands(commands)),

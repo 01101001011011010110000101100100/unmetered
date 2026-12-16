@@ -7,7 +7,7 @@ import {
   TooltipProvider,
 } from "@unmetered/ui";
 import { applyTheme } from "@unmetered/ui/theme";
-import { AudioLines, CircleAlert, Settings as Gear } from "lucide-react";
+import { AudioLines, Box, CircleAlert, Settings as Gear } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
   errorText,
@@ -17,10 +17,13 @@ import {
   type Settings,
 } from "./api";
 import { Home } from "./pages/Home";
+import { ModelsPage } from "./pages/ModelsPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { RecordingBar, useRecording } from "./recording";
 
 const PAGES = [
   { id: "home", label: "Transcribe", icon: AudioLines },
+  { id: "models", label: "Models", icon: Box },
   { id: "settings", label: "Settings", icon: Gear },
 ] as const;
 type PageId = (typeof PAGES)[number]["id"];
@@ -44,6 +47,7 @@ function Shell() {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [page, setPage] = useState<PageId>("home");
   const main = useRef<HTMLElement>(null);
+  const recording = useRecording();
 
   useEffect(() => {
     Promise.all([getSettings(), getAppInfo()]).then(
@@ -96,35 +100,45 @@ function Shell() {
           ))}
         </nav>
       </aside>
-      <main
-        ref={main}
-        tabIndex={-1}
-        className="min-h-0 min-w-0 flex-1 overflow-y-auto outline-none"
-      >
-        <div className="mx-auto flex min-h-full max-w-[720px] flex-col gap-6 px-5 py-6 sm:px-8 sm:py-8">
-          {load.status === "loading" ? (
-            <div className="grid flex-1 place-items-center">
-              <Spinner label="Starting" />
-            </div>
-          ) : load.status === "error" ? (
-            <EmptyState
-              icon={<CircleAlert />}
-              tone="error"
-              title="The app could not start properly"
-            >
-              {load.message} Close the app and open it again.
-            </EmptyState>
-          ) : page === "home" ? (
-            <Home />
-          ) : (
-            <SettingsPage
-              settings={load.settings}
-              info={load.info}
-              onChange={(settings) => setLoad({ ...load, settings })}
-            />
-          )}
-        </div>
-      </main>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <RecordingBar control={recording} onStopped={() => go("home")} />
+        <main
+          ref={main}
+          tabIndex={-1}
+          className="min-h-0 flex-1 overflow-y-auto outline-none"
+        >
+          <div className="mx-auto flex min-h-full max-w-[720px] flex-col gap-6 px-5 py-6 sm:px-8 sm:py-8">
+            {load.status === "loading" ? (
+              <div className="grid flex-1 place-items-center">
+                <Spinner label="Starting" />
+              </div>
+            ) : load.status === "error" ? (
+              <EmptyState
+                icon={<CircleAlert />}
+                tone="error"
+                title="The app could not start properly"
+              >
+                {load.message} Close the app and open it again.
+              </EmptyState>
+            ) : page === "home" ? (
+              <Home
+                recording={recording}
+                settings={load.settings}
+                onChange={(settings) => setLoad({ ...load, settings })}
+                onOpenModels={() => go("models")}
+              />
+            ) : page === "models" ? (
+              <ModelsPage />
+            ) : (
+              <SettingsPage
+                settings={load.settings}
+                info={load.info}
+                onChange={(settings) => setLoad({ ...load, settings })}
+              />
+            )}
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

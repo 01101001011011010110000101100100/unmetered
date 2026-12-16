@@ -1,0 +1,17 @@
+[package]
+name = "unmetered-transcribe-protocol"
+description = "Messages between Unmetered Transcribe and its speech engine"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
