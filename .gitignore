@@ -25,3 +25,6 @@ apps/*/release/STORE_LISTING.md
 apps/*/release/PERMISSIONS.md
 apps/*/release/BENCHMARKS.md
 site/README.md
+
+# Store art intermediates (regenerate with STORE_SHOTS=1 … store.e2e.ts)
+apps/*/release/store/raw/

@@ -64,7 +64,11 @@ export interface Session {
 }
 
 export async function launch(
-  options: { colorScheme?: "light" | "dark" } = {},
+  options: {
+    colorScheme?: "light" | "dark";
+    /** Device pixel ratio, for store screenshots. Default 1. */
+    scale?: number;
+  } = {},
 ): Promise<Session> {
   if (!existsSync(path.join(EXTENSION_PATH, "manifest.json")))
     throw new Error(`Build first: ${EXTENSION_PATH} is missing.`);
@@ -76,8 +80,12 @@ export async function launch(
     headless: true,
     colorScheme: options.colorScheme ?? "light",
     viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: options.scale ?? 1,
     acceptDownloads: true,
     args: [
+      ...(options.scale
+        ? [`--force-device-scale-factor=${options.scale}`]
+        : []),
       `--disable-extensions-except=${EXTENSION_PATH}`,
       `--load-extension=${EXTENSION_PATH}`,
       "--enable-unsafe-extension-debugging",

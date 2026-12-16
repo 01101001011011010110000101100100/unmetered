@@ -1,6 +1,7 @@
 import {
   Button,
   cn,
+  SupportButton,
   ToastProvider,
   TooltipProvider,
   useToast,
@@ -167,15 +168,13 @@ function Shell() {
         <span className="ml-auto hidden text-[12px] text-subtle sm:inline">
           No uploads · processed on this device
         </span>
+        <SupportButton size="icon" className="ml-auto sm:ml-0" />
         <Button
           variant="ghost"
           size="icon"
           aria-label="Settings"
           title="Settings"
-          className={cn(
-            "ml-auto sm:ml-0",
-            route.screen === "settings" && "bg-hover",
-          )}
+          className={cn(route.screen === "settings" && "bg-hover")}
           onClick={() => navigate({ screen: "settings" })}
         >
           <SettingsIcon aria-hidden="true" />

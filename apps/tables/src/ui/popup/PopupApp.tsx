@@ -4,7 +4,10 @@ import {
   Logo,
   Segmented,
   Spinner,
+  SupportButton,
+  SupportPrompt,
   Tip,
+  recordSuccessfulUse,
   ToastProvider,
   TooltipProvider,
   useToast,
@@ -154,6 +157,7 @@ function PageView() {
         notes: extraction.table.notes,
       });
       setSaved((current) => ({ ...current, [extraction.id]: meta.id }));
+      void recordSuccessfulUse();
       toast({
         tone: "success",
         title: "Saved to workspace",
@@ -264,6 +268,7 @@ function Header({
           { value: "settings", label: "Settings" },
         ]}
       />
+      <SupportButton size="icon" className="-mr-2" />
       <Tip label="Open the full workspace in a tab">
         <Button
           variant="ghost"
@@ -293,6 +298,7 @@ export function PopupApp() {
       <ToastProvider>
         <div className="flex h-[560px] w-[800px] flex-col overflow-hidden bg-bg text-fg">
           <Header view={view} onView={setView} host={host} />
+          <SupportPrompt product="Unmetered Tables" layout="bar" />
           <main className="min-h-0 flex-1">
             {/* The page view stays mounted so its connection and preview survive tab switches. */}
             <div className="h-full" hidden={view !== "page"}>

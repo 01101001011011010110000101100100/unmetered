@@ -4,7 +4,9 @@ import {
   Progress,
   Segmented,
   Select,
+  SUPPORT_TAGLINE,
   SettingRow,
+  SupportLinks,
   Switch,
   ThemeSelect,
   useToast,
@@ -188,6 +190,10 @@ export function SettingsPanel() {
             Clear all…
           </Button>
         </SettingRow>
+      </Section>
+      <Section title="Support Unmetered Labs">
+        <p className="pt-3 text-[12.5px] text-muted">{SUPPORT_TAGLINE}</p>
+        <SupportLinks className="pb-1" />
       </Section>
       <Section title="About">
         <div className="space-y-2 py-3 text-[12.5px] text-muted">

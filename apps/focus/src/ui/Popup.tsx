@@ -3,6 +3,8 @@ import {
   cn,
   EmptyState,
   Spinner,
+  SupportButton,
+  SupportPrompt,
   Switch,
   ToastProvider,
   useToast,
@@ -89,6 +91,7 @@ function Loaded({ live }: { live: Live }) {
           </span>
           <h1 className="text-[13.5px] font-semibold">Unmetered Focus</h1>
         </div>
+        <SupportButton />
         <Button
           variant="ghost"
           size="icon-sm"
@@ -291,6 +294,7 @@ function Loaded({ live }: { live: Live }) {
           )}
         </LockNote>
         <BlockThisSite live={live} />
+        <SupportPrompt product="Unmetered Focus" />
       </div>
 
       <footer className="flex items-center gap-2 border-t border-line px-4 py-2.5 text-[11.5px] text-subtle">

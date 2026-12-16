@@ -18,6 +18,7 @@ import {
   Select,
   Spinner,
   Switch,
+  recordSuccessfulUse,
   useToast,
 } from "@unmetered/ui";
 import {
@@ -131,6 +132,7 @@ export function ExportMenu({
       if (mode === "copy") {
         if (format === "xlsx") return;
         await copyTable(table, format, current);
+        void recordSuccessfulUse();
         toast({
           tone: "success",
           title: `Copied ${rows} as ${FORMAT_LABELS[format]}`,
@@ -147,6 +149,7 @@ export function ExportMenu({
         );
         const name = exportFileName(options.fileName ?? source.name, format);
         downloadBlob(blob, name);
+        void recordSuccessfulUse();
         toast({
           tone: "success",
           title: `Downloading ${name}`,

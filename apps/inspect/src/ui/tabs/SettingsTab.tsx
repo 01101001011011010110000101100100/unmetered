@@ -1,4 +1,11 @@
-import { Input, Segmented, SettingRow, Switch } from "@unmetered/ui";
+import {
+  Input,
+  Segmented,
+  SettingRow,
+  SUPPORT_TAGLINE,
+  SupportLinks,
+  Switch,
+} from "@unmetered/ui";
 import { ShieldCheck } from "lucide-react";
 import { COLOR_FORMATS, type ColorFormat } from "../../core/color";
 import type { CodeFormat } from "../../core/css-gen";
@@ -140,6 +147,10 @@ export function SettingsTab() {
             ]}
           />
         </SettingRow>
+      </Section>
+      <Section title="Support Unmetered Labs">
+        <p className="text-[12.5px] text-muted">{SUPPORT_TAGLINE}</p>
+        <SupportLinks className="mt-1" />
       </Section>
       <Section title="Privacy">
         <div className="flex gap-2.5 text-[12.5px] text-muted">

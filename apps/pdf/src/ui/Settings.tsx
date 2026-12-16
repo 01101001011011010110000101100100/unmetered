@@ -1,6 +1,8 @@
 import {
   Button,
   SettingRow,
+  SUPPORT_TAGLINE,
+  SupportLinks,
   Switch,
   ThemeSelect,
   useToast,
@@ -71,6 +73,15 @@ export function Settings() {
               Clear
             </Button>
           </SettingRow>
+        </section>
+        <section className="space-y-2">
+          <h2 className="text-[12px] font-semibold uppercase tracking-wide text-subtle">
+            Support Unmetered Labs
+          </h2>
+          <div className="rounded-xl border border-line bg-surface px-4 pt-3 pb-1">
+            <p className="text-[12.5px] text-muted">{SUPPORT_TAGLINE}</p>
+            <SupportLinks className="mt-1" />
+          </div>
         </section>
         <section className="space-y-2 text-[12.5px] text-muted">
           <h2 className="text-[12px] font-semibold uppercase tracking-wide text-subtle">

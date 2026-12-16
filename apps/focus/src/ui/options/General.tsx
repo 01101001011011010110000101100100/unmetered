@@ -3,6 +3,8 @@ import {
   Button,
   Kbd,
   SettingRow,
+  SUPPORT_TAGLINE,
+  SupportLinks,
   Switch,
   ThemeSelect,
   type ThemeValue,
@@ -166,6 +168,13 @@ export function GeneralSection({ live }: { live: Live }) {
               )}
             </p>
           )}
+        </div>
+      </Panel>
+
+      <Panel title="Support Unmetered Labs">
+        <div className="pt-3 pb-1">
+          <p className="text-[12.5px] text-muted">{SUPPORT_TAGLINE}</p>
+          <SupportLinks className="mt-1" />
         </div>
       </Panel>
     </Section>

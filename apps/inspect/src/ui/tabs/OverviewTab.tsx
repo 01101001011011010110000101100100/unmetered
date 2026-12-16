@@ -1,4 +1,4 @@
-import { Button, Kbd, Progress } from "@unmetered/ui";
+import { Button, Kbd, Progress, SupportPrompt } from "@unmetered/ui";
 import {
   AlertTriangle,
   ArrowRight,
@@ -87,6 +87,7 @@ export function OverviewTab() {
   const report = scan.report;
   return (
     <div>
+      <SupportPrompt product="Unmetered Inspect" className="mx-3 mt-3" />
       <Section
         title="This page"
         action={

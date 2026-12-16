@@ -123,6 +123,8 @@ export async function launchExtension(
     userDataDir?: string;
     /** Public sites a test may load as the page under test (opt-in runs only). */
     allowHosts?: string[];
+    /** Device pixel ratio, for store screenshots. Default 1. */
+    scale?: number;
   } = {},
 ): Promise<ExtensionSession> {
   if (!existsSync(path.join(EXTENSION_PATH, "manifest.json")))
@@ -136,10 +138,19 @@ export async function launchExtension(
     headless: true,
     colorScheme: options.colorScheme ?? "dark",
     viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: options.scale ?? 1,
     acceptDownloads: true,
     downloadsPath: mkdtempSync(path.join(os.tmpdir(), "unmetered-dl-")),
     args: [
       "--remote-debugging-port=0",
+      // The popup is not emulated by Playwright; force its pixel ratio too.
+      ...(options.scale
+        ? [
+            `--force-device-scale-factor=${options.scale}`,
+            // A desktop-sized virtual screen, so the popup gets its full size.
+            `--screen-info={0,0 3840x2160}`,
+          ]
+        : []),
       "--enable-unsafe-extension-debugging",
       // Test profile only: Chromium's download scan cannot reach its service
       // here (all non-local traffic is blocked), which leaves files pending.
