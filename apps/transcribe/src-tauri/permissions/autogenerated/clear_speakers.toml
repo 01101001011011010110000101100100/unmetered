@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-clear-speakers"
+description = "Enables the clear_speakers command without any pre-configured scope."
+commands.allow = ["clear_speakers"]
+
+[[permission]]
+identifier = "deny-clear-speakers"
+description = "Denies the clear_speakers command without any pre-configured scope."
+commands.deny = ["clear_speakers"]

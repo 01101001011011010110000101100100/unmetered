@@ -28,7 +28,7 @@ use unmetered_transcribe_core::{
     dictation::Dictation,
     engine::Engines,
     jobs::Jobs,
-    models::{self, Model, Models},
+    models::{self, Model, ModelFile, Models},
     recorder::Recorder,
 };
 
@@ -100,6 +100,10 @@ fn main() {
             files::remove_job,
             files::get_transcript,
             files::edit_segment,
+            files::label_speakers,
+            files::rename_speaker,
+            files::set_speaker,
+            files::clear_speakers,
             files::transcript_text,
             files::export_transcript,
             files::export_recording,
@@ -144,7 +148,8 @@ fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
         log::warn!("settings were unreadable; kept a backup and used defaults");
     }
     let theme = settings.get().theme;
-    let models = Models::new(models_dir, catalog());
+    let (speech, speakers) = catalog();
+    let models = Models::new(models_dir, speech, speakers);
     let jobs = Jobs::open(transcripts_dir, recordings_dir, engines(), models.clone());
     let overlay = Arc::new(Overlay::new(app.handle().clone()));
     let dictation = Dictation::new(dictation_dir, engines(), models.clone(), overlay);
@@ -213,22 +218,23 @@ fn show_main(app: &AppHandle) {
 
 /// Debug builds can replace every model with one small file from a test server,
 /// given as "url bytes sha256". Release builds always use the real models.
-fn catalog() -> Vec<Model> {
+fn catalog() -> (Vec<Model>, [ModelFile; 2]) {
     #[allow(unused_mut)]
-    let mut catalog = models::catalog();
+    let (mut catalog, mut speakers) = (models::catalog(), models::speaker_files());
     #[cfg(debug_assertions)]
     if let Ok(test) = std::env::var("UNMETERED_TEST_MODEL") {
         let parts: Vec<_> = test.split(' ').collect();
         let [url, bytes, sha256] = parts[..] else {
             panic!("UNMETERED_TEST_MODEL needs a url, size and hash");
         };
-        for model in &mut catalog {
-            model.url = url.to_owned().into();
-            model.bytes = bytes.parse().expect("UNMETERED_TEST_MODEL size");
-            model.sha256 = sha256.to_owned().into();
+        let files = catalog.iter_mut().map(|m| &mut m.file);
+        for file in files.chain(&mut speakers) {
+            file.url = url.to_owned().into();
+            file.bytes = bytes.parse().expect("UNMETERED_TEST_MODEL size");
+            file.sha256 = sha256.to_owned().into();
         }
     }
-    catalog
+    (catalog, speakers)
 }
 
 /// The engines lie next to the app. During development they come from

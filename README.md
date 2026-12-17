@@ -19,7 +19,7 @@ No accounts · no uploads · no daily limits · no tracking.
 [**Desktop apps**](#desktop-apps) ·
 [**Chrome extensions**](#chrome-extensions) ·
 [**Website**](https://unmeteredlabs.com/) ·
-[**Download**](https://github.com/01101001011011010110000101100100/unmetered/releases/latest) ·
+[**Download**](https://github.com/01101001011011010110000101100100/unmetered/releases) ·
 [**Privacy**](#privacy) ·
 [**Build from source**](#build-from-source)
 
@@ -32,7 +32,7 @@ No accounts · no uploads · no daily limits · no tracking.
 | **For** | Work that needs your whole PC | Work inside your browser |
 | **Products** | [Transcribe](apps/transcribe/README.md) | [Tables](apps/tables/README.md) · [Inspect](apps/inspect/README.md) · [PDF](apps/pdf/README.md) · [Focus](apps/focus/README.md) |
 | **Runs on** | Windows | Chrome 121 or newer |
-| **Status** | Early version, 0.1.0 | Version 1.0.1, **coming soon to the Chrome Web Store** |
+| **Status** | Version 1.0.0 | Version 1.0.1, **coming soon to the Chrome Web Store** |
 
 ## Desktop apps
 
@@ -41,9 +41,9 @@ No accounts · no uploads · no daily limits · no tracking.
     <td width="50%" valign="top">
       <img src="apps/transcribe/src-tauri/icons/icon.png" width="72" height="72" align="left" alt="" />
       <h3>Unmetered Transcribe</h3>
-      <p>Turns speech into text on your PC, offline. Add audio, video or voice messages, or record your microphone. Search, play and correct the text, then save it as TXT, SRT or VTT. Or dictate straight into other apps with <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd>.</p>
-      <p>Three Whisper speech models to choose from, from fast to most accurate. A graphics card makes it faster but is not needed.</p>
-      <p><sub><b>Internet</b> only to download a speech model, when you ask for it</sub><br />
+      <p>Turns speech into text on your PC, offline. Add audio, video or voice messages, or record your microphone. Label who is speaking, search, play and correct the text, then save it as TXT, SRT or VTT. Or dictate straight into other apps with <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd>.</p>
+      <p>The installer is only 9 MB. Three Whisper speech models to choose from, from fast to most accurate. A graphics card makes it faster but is not needed.</p>
+      <p><sub><b>Internet</b> only to download a model, when you ask for it</sub><br />
       <a href="apps/transcribe/README.md">Read more →</a></p>
     </td>
     <td width="50%" valign="top">
@@ -53,9 +53,10 @@ No accounts · no uploads · no daily limits · no tracking.
 </table>
 
 > [!NOTE]
-> Transcribe is an early version. Its installer will be on the
-> [releases page](https://github.com/01101001011011010110000101100100/unmetered/releases) after the last
-> tests. Until then, [build it from source](apps/transcribe/README.md#develop).
+> Get the installer from the
+> [Transcribe 1.0.0 release](https://github.com/01101001011011010110000101100100/unmetered/releases/tag/transcribe-v1.0.0).
+> It is not signed yet, so Windows may warn about an unknown publisher: choose
+> **More info**, then **Run anyway**.
 
 ## Chrome extensions
 
@@ -256,6 +257,12 @@ changes it (enable once under **Settings → Pages → Source: GitHub Actions**)
 Pushing a `v*` tag runs `.github/workflows/release.yml`: checks, builds, zips
 every extension and attaches the zips plus `SHA256SUMS.txt` to a GitHub
 release.
+
+Pushing a `transcribe-v*` tag runs `.github/workflows/release-transcribe.yml`: the
+Windows checks and build, then a release with the installer, its checksum and
+`apps/transcribe/release/RELEASE_NOTES.md`. The tag must match the version in
+`apps/transcribe/package.json` and `src-tauri/Cargo.toml`. The release is not marked
+as the latest one, because the extension pages link to that.
 
 </details>
 

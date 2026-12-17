@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-speaker"
+description = "Enables the set_speaker command without any pre-configured scope."
+commands.allow = ["set_speaker"]
+
+[[permission]]
+identifier = "deny-set-speaker"
+description = "Denies the set_speaker command without any pre-configured scope."
+commands.deny = ["set_speaker"]

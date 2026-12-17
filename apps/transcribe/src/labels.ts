@@ -61,3 +61,9 @@ export const clock = (ms: number) => {
   const m = Math.floor(seconds / 60) % 60;
   return `${h ? `${h}:${two(m)}` : m}:${two(seconds % 60)}`;
 };
+
+/** Decimal units, as used by download sites and the model publisher. */
+export const size = (bytes: number) =>
+  bytes >= 1e9
+    ? `${(bytes / 1e9).toFixed(1)} GB`
+    : `${Math.round(bytes / 1e6)} MB`;

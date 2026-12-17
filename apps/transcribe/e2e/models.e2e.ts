@@ -75,7 +75,8 @@ const files = () => {
 test("a model is downloaded, kept after a restart and deleted", async () => {
   let page = await openModels();
   await expect(page.getByText("Recommended")).toHaveCount(1);
-  await expect(page.getByRole("listitem")).toHaveCount(3);
+  // Three speech models and the speaker labels.
+  await expect(page.getByRole("listitem")).toHaveCount(4);
   await button(page, "Fast", /^Download/).click();
   await expect(card(page, "Fast").getByText("Installed")).toBeVisible();
   await expect(page.getByText("Fast is installed")).toBeVisible();

@@ -182,7 +182,9 @@ const body = [
   "the name and version shown. The app uses them without changes.",
   "",
   "The speech models are not part of the installer. They are the Whisper models",
-  "by OpenAI (MIT), converted by the whisper.cpp project (MIT).",
+  "by OpenAI (MIT), converted by the whisper.cpp project (MIT). The models for",
+  "speaker labels are pyannote segmentation 3.0 by the pyannote project (MIT)",
+  "and CAM++ by the WeSpeaker project (Apache-2.0).",
   "",
   ...overview.sort((a, b) => a.localeCompare(b)),
   ...[...texts].flatMap(([text, names]) => [

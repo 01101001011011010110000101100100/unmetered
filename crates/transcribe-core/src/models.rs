@@ -1,5 +1,5 @@
-//! The three speech models: what they are, which one suits a PC, and their
-//! files on disk. One download runs at a time.
+//! The speech models and the models that tell speakers apart: what they are,
+//! which one suits a PC, and their files on disk. One download runs at a time.
 
 use serde::{Deserialize, Serialize};
 use std::{
@@ -22,15 +22,41 @@ pub enum Tier {
     Accurate,
 }
 
-/// A downloadable model. The measurements come from `spikes/trn-01/README.md`
+/// Something that can be downloaded and deleted as a whole.
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum Item {
+    Fast,
+    Balanced,
+    Accurate,
+    /// Both models for telling speakers apart.
+    Speakers,
+}
+
+impl From<Tier> for Item {
+    fn from(tier: Tier) -> Self {
+        match tier {
+            Tier::Fast => Self::Fast,
+            Tier::Balanced => Self::Balanced,
+            Tier::Accurate => Self::Accurate,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct ModelFile {
+    pub name: &'static str,
+    pub url: Cow<'static, str>,
+    pub bytes: u64,
+    pub sha256: Cow<'static, str>,
+}
+
+/// A downloadable speech model. The measurements come from `spikes/trn-01/README.md`
 /// (Ryzen 5 5600G, Radeon RX 7600, read English speech).
 #[derive(Clone, Debug)]
 pub struct Model {
     pub tier: Tier,
-    pub file: &'static str,
-    pub url: Cow<'static, str>,
-    pub bytes: u64,
-    pub sha256: Cow<'static, str>,
+    pub file: ModelFile,
     /// Peak memory of the engine on the processor.
     pub memory_bytes: u64,
     /// Wrong words per 100.
@@ -55,10 +81,12 @@ pub fn catalog() -> Vec<Model> {
     vec![
         Model {
             tier: Tier::Fast,
-            file: "ggml-base.bin",
-            url: whisper_cpp!("ggml-base.bin"),
-            bytes: 147_951_465,
-            sha256: "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe".into(),
+            file: ModelFile {
+                name: "ggml-base.bin",
+                url: whisper_cpp!("ggml-base.bin"),
+                bytes: 147_951_465,
+                sha256: "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe".into(),
+            },
             memory_bytes: 267_000_000,
             word_errors: 9.0,
             cpu_speed: 15.0,
@@ -66,10 +94,12 @@ pub fn catalog() -> Vec<Model> {
         },
         Model {
             tier: Tier::Balanced,
-            file: "ggml-small.bin",
-            url: whisper_cpp!("ggml-small.bin"),
-            bytes: 487_601_967,
-            sha256: "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b".into(),
+            file: ModelFile {
+                name: "ggml-small.bin",
+                url: whisper_cpp!("ggml-small.bin"),
+                bytes: 487_601_967,
+                sha256: "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b".into(),
+            },
             memory_bytes: 681_000_000,
             word_errors: 4.4,
             cpu_speed: 4.8,
@@ -77,14 +107,36 @@ pub fn catalog() -> Vec<Model> {
         },
         Model {
             tier: Tier::Accurate,
-            file: "ggml-large-v3-turbo-q8_0.bin",
-            url: whisper_cpp!("ggml-large-v3-turbo-q8_0.bin"),
-            bytes: 874_188_075,
-            sha256: "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1".into(),
+            file: ModelFile {
+                name: "ggml-large-v3-turbo-q8_0.bin",
+                url: whisper_cpp!("ggml-large-v3-turbo-q8_0.bin"),
+                bytes: 874_188_075,
+                sha256: "317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1".into(),
+            },
             memory_bytes: 1_076_000_000,
             word_errors: 3.0,
             cpu_speed: 1.2,
             gpu_speed: 53.0,
+        },
+    ]
+}
+
+/// Who speaks when: pyannote segmentation 3.0 (MIT), which notices changes of
+/// the speaker, and WeSpeaker CAM++ (Apache-2.0), which tells voices apart. In
+/// this order. Pinned like the speech models.
+pub fn speaker_files() -> [ModelFile; 2] {
+    [
+        ModelFile {
+            name: "speaker-turns.onnx",
+            url: "https://huggingface.co/onnx-community/pyannote-segmentation-3.0/resolve/733a93b6473d019a773298e08cefa686894b1854/onnx/model.onnx".into(),
+            bytes: 5_986_908,
+            sha256: "057ee564753071c0b09b5b611648b50ac188d50846bff5f01e9f7bbf1591ea25".into(),
+        },
+        ModelFile {
+            name: "speaker-voices.onnx",
+            url: "https://huggingface.co/Wespeaker/wespeaker-voxceleb-campplus/resolve/acf623ad8ca746e50baa432255cf8fc57c669c45/voxceleb_CAM%2B%2B.onnx".into(),
+            bytes: 29_292_449,
+            sha256: "b50810498b5bcf5773d086f6993d344476bd0c88b566a41e8d801aaf8461efad".into(),
         },
     ]
 }
@@ -109,6 +161,7 @@ pub fn recommend(pc: &Hardware) -> Tier {
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
     pub models: Vec<ModelStatus>,
+    pub speakers: SpeakersStatus,
     /// `None` when Windows does not report it.
     pub free_bytes: Option<u64>,
     pub download: Option<Progress>,
@@ -129,17 +182,25 @@ pub struct ModelStatus {
     pub partial_bytes: u64,
 }
 
+#[derive(Serialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct SpeakersStatus {
+    pub bytes: u64,
+    pub installed: bool,
+    pub partial_bytes: u64,
+}
+
 #[derive(Serialize, Clone, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Progress {
-    pub tier: Tier,
+    pub item: Item,
     pub received_bytes: u64,
     pub cancelling: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
 pub struct Failure {
-    pub tier: Tier,
+    pub item: Item,
     pub message: String,
 }
 
@@ -148,6 +209,7 @@ pub struct Failure {
 pub struct Models {
     dir: Arc<Path>,
     catalog: Arc<[Model]>,
+    speakers: Arc<[ModelFile; 2]>,
     state: Arc<Mutex<State>>,
 }
 
@@ -158,17 +220,18 @@ struct State {
 }
 
 struct Active {
-    tier: Tier,
+    item: Item,
     received: u64,
     cancel: CancellationToken,
 }
 
 impl Models {
     /// `catalog` must contain every tier once.
-    pub fn new(dir: PathBuf, catalog: Vec<Model>) -> Self {
+    pub fn new(dir: PathBuf, catalog: Vec<Model>, speakers: [ModelFile; 2]) -> Self {
         Self {
             dir: dir.into(),
             catalog: catalog.into(),
+            speakers: speakers.into(),
             state: Arc::default(),
         }
     }
@@ -177,9 +240,14 @@ impl Models {
         let state = self.lock();
         Snapshot {
             models: self.catalog.iter().map(|m| self.status(m)).collect(),
+            speakers: SpeakersStatus {
+                bytes: self.speakers.iter().map(|f| f.bytes).sum(),
+                installed: self.speakers.iter().all(|f| self.is_installed(f)),
+                partial_bytes: self.speakers.iter().map(|f| self.received(f)).sum(),
+            },
             free_bytes: self.free_bytes(),
             download: state.active.as_ref().map(|a| Progress {
-                tier: a.tier,
+                item: a.item,
                 received_bytes: a.received,
                 cancelling: a.cancel.is_cancelled(),
             }),
@@ -189,8 +257,14 @@ impl Models {
 
     /// The model file, if it is installed.
     pub fn installed_path(&self, tier: Tier) -> Option<PathBuf> {
-        let model = self.find(tier).ok()?;
-        self.is_installed(model).then(|| self.path(model))
+        let file = &self.catalog.iter().find(|m| m.tier == tier)?.file;
+        self.is_installed(file).then(|| self.path(file))
+    }
+
+    /// The models that tell speakers apart, in the order of `speaker_files`.
+    pub fn speaker_paths(&self) -> Option<[PathBuf; 2]> {
+        let all = self.speakers.iter().all(|f| self.is_installed(f));
+        all.then(|| self.speakers.each_ref().map(|f| self.path(f)))
     }
 
     /// The preferred model if it is installed, otherwise the most accurate one.
@@ -198,19 +272,30 @@ impl Models {
         preferred
             .filter(|tier| self.installed_path(*tier).is_some())
             .or_else(|| {
-                let installed = self.catalog.iter().rev().find(|m| self.is_installed(m));
+                let installed = self
+                    .catalog
+                    .iter()
+                    .rev()
+                    .find(|m| self.is_installed(&m.file));
                 installed.map(|m| m.tier)
             })
     }
 
     /// Starts in the background; follow it with `snapshot`.
-    pub fn start_download(&self, tier: Tier) -> Result<(), String> {
-        let model = self.find(tier)?.clone();
+    pub fn start_download(&self, item: Item) -> Result<(), String> {
+        let files = self.files(item)?;
+        let missing: Vec<_> = files
+            .iter()
+            .filter(|f| !self.is_installed(f))
+            .cloned()
+            .collect();
+        let total: u64 = files.iter().map(|f| f.bytes).sum();
+        let installed = total - missing.iter().map(|f| f.bytes).sum::<u64>();
         let mut state = self.lock();
         if state.active.is_some() {
             return Err("Another model is still downloading.".into());
         }
-        if self.is_installed(&model) {
+        if missing.is_empty() {
             return Ok(());
         }
         let cancel = CancellationToken::new();
@@ -218,13 +303,13 @@ impl Models {
         let token = cancel.clone();
         thread::Builder::new()
             .name("model-download".into())
-            .spawn(move || this.run_download(&model, &token))
+            .spawn(move || this.run_download(item, &missing, installed, &token))
             .map_err(|_| "The download could not be started. Try again.")?;
         // The thread waits for this lock before it reports anything.
         state.failure = None;
         state.active = Some(Active {
-            tier,
-            received: 0,
+            item,
+            received: installed,
             cancel,
         });
         Ok(())
@@ -237,51 +322,63 @@ impl Models {
         }
     }
 
-    /// Removes the model and any partial download of it.
-    pub fn delete(&self, tier: Tier) -> Result<(), String> {
-        let model = self.find(tier)?;
+    /// Removes the files and any partial download of them.
+    pub fn delete(&self, item: Item) -> Result<(), String> {
+        let files = self.files(item)?;
         let mut state = self.lock();
-        if state.active.as_ref().is_some_and(|a| a.tier == tier) {
+        if state.active.as_ref().is_some_and(|a| a.item == item) {
             return Err("This model is still downloading. Cancel the download first.".into());
         }
-        let path = self.path(model);
-        for file in [partial_path(&path), path] {
+        let paths = files.iter().map(|f| self.path(f));
+        for file in paths.flat_map(|path| [partial_path(&path), path]) {
             match fs::remove_file(&file) {
                 Err(e) if e.kind() != io::ErrorKind::NotFound => {
-                    log::error!("deleting the {tier:?} model failed: {:?}", e.kind());
+                    log::error!("deleting the {item:?} model failed: {:?}", e.kind());
                     return Err("The model could not be deleted. It may be in use.".into());
                 }
                 _ => {}
             }
         }
-        if state.failure.as_ref().is_some_and(|f| f.tier == tier) {
+        if state.failure.as_ref().is_some_and(|f| f.item == item) {
             state.failure = None;
         }
-        log::info!("deleted the {tier:?} model");
+        log::info!("deleted the {item:?} model");
         Ok(())
     }
 
-    fn run_download(&self, model: &Model, cancel: &CancellationToken) {
+    /// `installed` is the size of what is already there.
+    fn run_download(
+        &self,
+        item: Item,
+        files: &[ModelFile],
+        installed: u64,
+        cancel: &CancellationToken,
+    ) {
         // Clears the entry even if the download panics.
         let _done = OnDrop(|| self.lock().active = None);
-        log::info!("downloading the {:?} model", model.tier);
-        let source = Source {
-            url: &model.url,
-            bytes: model.bytes,
-            sha256: &model.sha256,
-        };
-        let result = download(&source, &self.path(model), cancel, |received| {
-            if let Some(active) = &mut self.lock().active {
-                active.received = received;
-            }
+        log::info!("downloading the {item:?} model");
+        let mut before = installed;
+        let result = files.iter().try_for_each(|file| {
+            let source = Source {
+                url: &file.url,
+                bytes: file.bytes,
+                sha256: &file.sha256,
+            };
+            download(&source, &self.path(file), cancel, |received| {
+                if let Some(active) = &mut self.lock().active {
+                    active.received = before + received;
+                }
+            })?;
+            before += file.bytes;
+            Ok(())
         });
         match result {
-            Ok(()) => log::info!("the {:?} model is installed", model.tier),
+            Ok(()) => log::info!("the {item:?} model is installed"),
             Err(DownloadError::Cancelled) => log::info!("download cancelled"),
             Err(e) => {
-                log::error!("downloading the {:?} model failed: {e:?}", model.tier);
+                log::error!("downloading the {item:?} model failed: {e:?}");
                 self.lock().failure = Some(Failure {
-                    tier: model.tier,
+                    item,
                     message: e.to_string(),
                 });
             }
@@ -291,20 +388,33 @@ impl Models {
     fn status(&self, model: &Model) -> ModelStatus {
         ModelStatus {
             tier: model.tier,
-            bytes: model.bytes,
+            bytes: model.file.bytes,
             memory_bytes: model.memory_bytes,
             word_errors: model.word_errors,
             cpu_speed: model.cpu_speed,
             gpu_speed: model.gpu_speed,
-            installed: self.is_installed(model),
-            partial_bytes: fs::metadata(partial_path(&self.path(model))).map_or(0, |m| m.len()),
+            installed: self.is_installed(&model.file),
+            partial_bytes: self.partial(&model.file),
         }
+    }
+
+    /// How much of a file is here, whether complete or not.
+    fn received(&self, file: &ModelFile) -> u64 {
+        if self.is_installed(file) {
+            file.bytes
+        } else {
+            self.partial(file)
+        }
+    }
+
+    fn partial(&self, file: &ModelFile) -> u64 {
+        fs::metadata(partial_path(&self.path(file))).map_or(0, |m| m.len())
     }
 
     /// The final name is given only after the hash matched, so comparing the
     /// size is enough to notice a file that was changed later.
-    fn is_installed(&self, model: &Model) -> bool {
-        fs::metadata(self.path(model)).is_ok_and(|m| m.is_file() && m.len() == model.bytes)
+    fn is_installed(&self, file: &ModelFile) -> bool {
+        fs::metadata(self.path(file)).is_ok_and(|m| m.is_file() && m.len() == file.bytes)
     }
 
     fn free_bytes(&self) -> Option<u64> {
@@ -313,15 +423,17 @@ impl Models {
         free_disk_bytes(dir)
     }
 
-    fn find(&self, tier: Tier) -> Result<&Model, String> {
-        self.catalog
-            .iter()
-            .find(|m| m.tier == tier)
-            .ok_or_else(|| "This model is not available.".into())
+    fn files(&self, item: Item) -> Result<&[ModelFile], String> {
+        if item == Item::Speakers {
+            return Ok(&self.speakers[..]);
+        }
+        let model = self.catalog.iter().find(|m| Item::from(m.tier) == item);
+        let model = model.ok_or("This model is not available.")?;
+        Ok(std::slice::from_ref(&model.file))
     }
 
-    fn path(&self, model: &Model) -> PathBuf {
-        self.dir.join(model.file)
+    fn path(&self, file: &ModelFile) -> PathBuf {
+        self.dir.join(file.name)
     }
 
     fn lock(&self) -> MutexGuard<'_, State> {
@@ -387,43 +499,48 @@ mod tests {
         let models = catalog();
         let tiers: Vec<_> = models.iter().map(|m| m.tier).collect();
         assert_eq!(tiers, [Tier::Fast, Tier::Balanced, Tier::Accurate]);
-        for m in models {
-            assert!(m.url.starts_with("https://huggingface.co/"));
-            assert!(m.url.ends_with(m.file));
-            assert!(!m.url.contains("/main/"));
-            assert_eq!(m.sha256.len(), 64);
+        for m in &models {
+            assert!(m.file.url.ends_with(m.file.name));
+        }
+        for file in models.into_iter().map(|m| m.file).chain(speaker_files()) {
+            assert!(file.url.starts_with("https://huggingface.co/"));
+            assert!(!file.url.contains("/main/"));
+            assert_eq!(file.sha256.len(), 64);
             assert!(
-                m.sha256
+                file.sha256
                     .bytes()
                     .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
             );
         }
     }
 
-    /// Every tier is the five bytes "hello" from `url`.
+    /// Every file is the five bytes "hello" from `url`.
     fn small_models(dir: &Path, url: &str) -> Models {
         let mut models = catalog();
-        for m in &mut models {
-            m.url = Cow::Owned(url.to_owned());
-            m.bytes = 5;
-            m.sha256 = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824".into();
+        let mut speakers = speaker_files();
+        for file in models.iter_mut().map(|m| &mut m.file).chain(&mut speakers) {
+            file.url = Cow::Owned(url.to_owned());
+            file.bytes = 5;
+            file.sha256 = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824".into();
         }
-        Models::new(dir.join("models"), models)
+        Models::new(dir.join("models"), models, speakers)
     }
 
-    /// Sends the reply to the first request after `delay`.
+    /// Sends the same reply to every request after `delay`.
     fn serve(body: &'static str, delay: Duration) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/model", listener.local_addr().unwrap());
         thread::spawn(move || {
-            let (mut stream, _) = listener.accept().unwrap();
-            let _ = stream.read(&mut [0; 2048]);
-            thread::sleep(delay);
-            let length = body.len();
-            let _ = write!(
-                stream,
-                "HTTP/1.1 200 OK\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{body}"
-            );
+            for stream in listener.incoming() {
+                let mut stream = stream.unwrap();
+                let _ = stream.read(&mut [0; 2048]);
+                thread::sleep(delay);
+                let length = body.len();
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{body}"
+                );
+            }
         });
         url
     }
@@ -446,31 +563,53 @@ mod tests {
         let models = small_models(dir.path(), &serve("hello", Duration::ZERO));
         assert!(models.snapshot().models.iter().all(|m| !m.installed));
 
-        models.start_download(Tier::Balanced).unwrap();
+        models.start_download(Item::Balanced).unwrap();
         let done = wait(&models);
         assert!(done.failure.is_none());
         let installed: Vec<_> = done.models.iter().map(|m| m.installed).collect();
         assert_eq!(installed, [false, true, false]);
         assert_eq!(models.usable(Some(Tier::Fast)), Some(Tier::Balanced));
         // Already there, so nothing is requested again.
-        models.start_download(Tier::Balanced).unwrap();
+        models.start_download(Item::Balanced).unwrap();
         assert!(models.snapshot().download.is_none());
 
-        models.delete(Tier::Balanced).unwrap();
+        models.delete(Item::Balanced).unwrap();
         assert!(!models.snapshot().models[1].installed);
-        models.delete(Tier::Balanced).unwrap();
+        models.delete(Item::Balanced).unwrap();
+    }
+
+    #[test]
+    fn both_speaker_models_are_one_download() {
+        let dir = tempfile::tempdir().unwrap();
+        let models = small_models(dir.path(), &serve("hello", Duration::ZERO));
+        assert!(models.speaker_paths().is_none());
+        // Closed after the first file.
+        fs::create_dir_all(dir.path().join("models")).unwrap();
+        fs::write(dir.path().join("models/speaker-turns.onnx"), "hello").unwrap();
+        let before = models.snapshot().speakers;
+        assert_eq!((before.partial_bytes, before.installed), (5, false));
+
+        models.start_download(Item::Speakers).unwrap();
+        assert!(wait(&models).failure.is_none());
+        let [turns, voices] = models.speaker_paths().unwrap();
+        assert!(turns.is_file() && voices.ends_with("speaker-voices.onnx"));
+        assert!(models.snapshot().models.iter().all(|m| !m.installed));
+        assert!(models.usable(None).is_none());
+
+        models.delete(Item::Speakers).unwrap();
+        assert_eq!(models.snapshot().speakers.partial_bytes, 0);
     }
 
     #[test]
     fn a_wrong_file_is_reported_until_the_next_try() {
         let dir = tempfile::tempdir().unwrap();
         let models = small_models(dir.path(), &serve("jello", Duration::ZERO));
-        models.start_download(Tier::Fast).unwrap();
+        models.start_download(Item::Fast).unwrap();
         let done = wait(&models);
-        assert_eq!(done.failure.map(|f| f.tier), Some(Tier::Fast));
+        assert_eq!(done.failure.map(|f| f.item), Some(Item::Fast));
         assert!(!done.models[0].installed);
         assert_eq!(done.models[0].partial_bytes, 0);
-        models.delete(Tier::Fast).unwrap();
+        models.delete(Item::Fast).unwrap();
         assert!(models.snapshot().failure.is_none());
     }
 
@@ -478,10 +617,10 @@ mod tests {
     fn one_download_at_a_time_and_cancel_stops_it() {
         let dir = tempfile::tempdir().unwrap();
         let models = small_models(dir.path(), &serve("hello", Duration::from_secs(5)));
-        models.start_download(Tier::Fast).unwrap();
-        assert!(models.start_download(Tier::Balanced).is_err());
-        assert!(models.delete(Tier::Fast).is_err());
-        models.delete(Tier::Balanced).unwrap();
+        models.start_download(Item::Fast).unwrap();
+        assert!(models.start_download(Item::Balanced).is_err());
+        assert!(models.delete(Item::Fast).is_err());
+        models.delete(Item::Balanced).unwrap();
 
         models.cancel_download();
         let done = wait(&models);

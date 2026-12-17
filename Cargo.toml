@@ -2,6 +2,7 @@
 [workspace]
 members = [
   "crates/desktop-core",
+  "crates/speakers",
   "crates/transcribe-core",
   "crates/transcribe-protocol",
   "apps/transcribe/src-tauri",

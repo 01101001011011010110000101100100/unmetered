@@ -1,5 +1,6 @@
 //! Runs the speech engine as a separate process and reads its answers.
 
+use serde::Serialize;
 use std::{
     io,
     io::{BufRead, BufReader, Read, Write},
@@ -98,11 +99,11 @@ pub fn run_with_fallback(
     run(&engines.cpu, request, canceller, on_event)
 }
 
-/// Blocks until the engine has ended. `on_event` gets everything except the
-/// final result.
+/// Blocks until the engine has ended. `request` is one that the engine accepts.
+/// `on_event` gets everything except the final result.
 pub fn run(
     program: &Path,
-    request: &Request,
+    request: &impl Serialize,
     canceller: &Canceller,
     mut on_event: impl FnMut(Event),
 ) -> Result<(), RunError> {
@@ -167,7 +168,7 @@ fn command(program: &Path) -> Command {
     command
 }
 
-fn send(stdin: &mut impl Write, request: &Request) -> io::Result<()> {
+fn send(stdin: &mut impl Write, request: &impl Serialize) -> io::Result<()> {
     let mut line = serde_json::to_vec(request)?;
     line.push(b'\n');
     stdin.write_all(&line)?;

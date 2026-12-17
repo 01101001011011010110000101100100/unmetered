@@ -17,7 +17,7 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 use unmetered_desktop_core::hardware::Hardware;
 use unmetered_transcribe_core::{
     microphone::{self, Device},
-    models::{Snapshot, Tier, recommend},
+    models::{Item, Snapshot, Tier, recommend},
 };
 
 #[derive(Serialize)]
@@ -177,8 +177,8 @@ pub fn get_models(state: State<'_, AppState>) -> Snapshot {
 }
 
 #[tauri::command(async)]
-pub fn download_model(state: State<'_, AppState>, tier: Tier) -> Result<Snapshot, String> {
-    state.models.start_download(tier)?;
+pub fn download_model(state: State<'_, AppState>, item: Item) -> Result<Snapshot, String> {
+    state.models.start_download(item)?;
     Ok(state.models.snapshot())
 }
 
@@ -189,8 +189,8 @@ pub fn cancel_download(state: State<'_, AppState>) -> Snapshot {
 }
 
 #[tauri::command(async)]
-pub fn delete_model(state: State<'_, AppState>, tier: Tier) -> Result<Snapshot, String> {
-    state.models.delete(tier)?;
+pub fn delete_model(state: State<'_, AppState>, item: Item) -> Result<Snapshot, String> {
+    state.models.delete(item)?;
     Ok(state.models.snapshot())
 }
 

@@ -1,4 +1,4 @@
-//! Transcribes one media file and exits. See `unmetered-transcribe-protocol`
+//! Transcribes one media file, or finds out who speaks in it, and exits. See `unmetered-transcribe-protocol`
 //! for the messages. Running apart from the app means that a damaged file or
 //! a graphics driver crash cannot take the app down, and that cancelling is
 //! simply ending this process.
@@ -8,6 +8,7 @@ mod live;
 mod media;
 mod ogg;
 mod resample;
+mod speakers;
 mod speech;
 
 use audio::{Chunker, SAMPLE_RATE};
@@ -15,7 +16,7 @@ use std::{
     io::{self, BufRead, Write},
     sync::atomic::{AtomicBool, Ordering::Relaxed},
 };
-use unmetered_transcribe_protocol::{END_OF_SOUND, Event, Failure, Request};
+use unmetered_transcribe_protocol::{END_OF_SOUND, Event, Failure, Request, Task};
 use windows::Win32::System::Power::{ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState};
 
 /// A live recording is complete.
@@ -23,12 +24,12 @@ static ENDED: AtomicBool = AtomicBool::new(false);
 
 fn main() {
     let mut line = String::new();
-    let request = io::stdin()
+    let task = io::stdin()
         .lock()
         .read_line(&mut line)
         .ok()
-        .and_then(|_| serde_json::from_str::<Request>(&line).ok());
-    let Some(request) = request else {
+        .and_then(|_| serde_json::from_str::<Task>(&line).ok());
+    let Some(task) = task else {
         eprintln!("This program is started by Unmetered Transcribe.");
         std::process::exit(2);
     };
@@ -45,7 +46,11 @@ fn main() {
     // screen may turn off. Ends with this process.
     // SAFETY: only sets flags for this thread.
     unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED) };
-    let last = match run(&request) {
+    let result = match &task {
+        Task::Speakers(request) => speakers::run(request),
+        Task::Speech(request) => run(request),
+    };
+    let last = match result {
         Ok(()) => Event::Done,
         Err(reason) => Event::Failed { reason },
     };

@@ -68,7 +68,7 @@ export function Home({
   const [query, setQuery] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const jobs = list?.jobs ?? [];
-  const busy = jobs.some(isActive);
+  const busy = jobs.some((job) => isActive(job) || job.labelling);
   const found = useSearch(query, jobs);
 
   const refresh = useCallback(
@@ -139,6 +139,7 @@ export function Home({
       <Transcript
         key={opened.id}
         job={opened}
+        onChange={setList}
         onBack={() => {
           setOpenId(undefined);
           setLeft(opened.id);
@@ -510,6 +511,7 @@ function JobRow({
 
 /** What there is to say besides the name, time and length. */
 function describe(job: Job) {
+  if (job.labelling) return "Labelling speakers";
   switch (job.status) {
     case "queued":
       return "Waiting";

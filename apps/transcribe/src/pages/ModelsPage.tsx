@@ -17,19 +17,23 @@ import {
   getHardware,
   getModels,
   type Hardware,
+  type Item,
   type Model,
   type Models,
-  type Tier,
 } from "../api";
-import { TIERS } from "../labels";
+import { size, TIERS } from "../labels";
 
 const POLL_MS = 400;
+const SPEAKERS = {
+  name: "Speaker labels",
+  use: "Tells the people in a recording apart. Optional, for conversations.",
+};
+const about = (item: Item) => (item === "speakers" ? SPEAKERS : TIERS[item]);
+const all = ({ models, speakers }: Models) => [
+  ...models.map((m) => ({ ...m, item: m.tier as Item })),
+  { ...speakers, item: "speakers" as Item },
+];
 
-/** Decimal units, as used by download sites and the model publisher. */
-const size = (bytes: number) =>
-  bytes >= 1e9
-    ? `${(bytes / 1e9).toFixed(1)} GB`
-    : `${Math.round(bytes / 1e6)} MB`;
 /** Memory is sold in binary units. */
 const memory = (bytes: number) => `${Math.round(bytes / 2 ** 30)} GB`;
 
@@ -38,8 +42,8 @@ export function ModelsPage() {
   const [models, setModels] = useState<Models>();
   const [loadError, setLoadError] = useState<string>();
   const [hardware, setHardware] = useState<Hardware>();
-  const [deleting, setDeleting] = useState<Tier>();
-  const downloading = models?.download?.tier;
+  const [deleting, setDeleting] = useState<Item>();
+  const downloading = models?.download?.item;
 
   const refresh = useCallback(
     () => getModels().then(setModels, (e) => setLoadError(errorText(e))),
@@ -63,8 +67,8 @@ export function ModelsPage() {
     const ended = previous.current;
     previous.current = downloading;
     if (!ended || ended === downloading) return;
-    if (models?.models.some((m) => m.tier === ended && m.installed))
-      toast({ tone: "success", title: `${TIERS[ended].name} is installed` });
+    if (models && all(models).some((m) => m.item === ended && m.installed))
+      toast({ tone: "success", title: `${about(ended).name} is installed` });
   }, [downloading, models, toast]);
 
   const run = (action: Promise<Models>) =>
@@ -72,11 +76,13 @@ export function ModelsPage() {
       toast({ tone: "error", title: errorText(e) }),
     );
 
-  const used = models?.models.reduce(
-    (sum, m) => sum + (m.installed ? m.bytes : 0) + m.partialBytes,
-    0,
-  );
-  const doomed = models?.models.find((m) => m.tier === deleting);
+  const used =
+    models &&
+    all(models).reduce(
+      (sum, m) => sum + (m.installed ? m.bytes : m.partialBytes),
+      0,
+    );
+  const doomed = models && all(models).find((m) => m.item === deleting);
 
   return (
     <>
@@ -97,16 +103,29 @@ export function ModelsPage() {
             {models.models.map((model) => (
               <ModelCard
                 key={model.tier}
-                model={model}
+                item={model.tier}
+                files={model}
+                facts={facts(
+                  model,
+                  // Built-in graphics are closer to the processor.
+                  hardware?.recommended === "accurate",
+                )}
                 state={models}
                 recommended={hardware?.recommended === model.tier}
-                // Built-in graphics are closer to the processor.
-                graphics={hardware?.recommended === "accurate"}
                 onDownload={() => run(downloadModel(model.tier))}
                 onCancel={() => run(cancelDownload())}
                 onDelete={() => setDeleting(model.tier)}
               />
             ))}
+            <ModelCard
+              item="speakers"
+              files={models.speakers}
+              facts={["1 hour of audio in about 2 min on the processor"]}
+              state={models}
+              onDownload={() => run(downloadModel("speakers"))}
+              onCancel={() => run(cancelDownload())}
+              onDelete={() => setDeleting("speakers")}
+            />
           </ul>
           <p className="tabular text-[12.5px] text-muted">
             Models use {size(used ?? 0)} on this PC.
@@ -138,13 +157,13 @@ export function ModelsPage() {
       <ConfirmDialog
         open={doomed !== undefined}
         onOpenChange={(open) => !open && setDeleting(undefined)}
-        title={doomed ? `Delete ${TIERS[doomed.tier].name}?` : ""}
+        title={doomed ? `Delete ${about(doomed.item).name}?` : ""}
         description={
           doomed &&
-          `This frees ${size(doomed.installed ? doomed.bytes : doomed.partialBytes)}. You can download the model again at any time.`
+          `This frees ${size(doomed.installed ? doomed.bytes : doomed.partialBytes)}. ${doomed.item === "speakers" ? "Labels you already have stay. " : ""}You can download it again at any time.`
         }
         confirmLabel="Delete"
-        onConfirm={() => doomed && run(deleteModel(doomed.tier))}
+        onConfirm={() => doomed && run(deleteModel(doomed.item))}
       />
     </>
   );
@@ -174,31 +193,38 @@ function ThisPc({ hardware }: { hardware: Hardware }) {
   );
 }
 
+/** `graphics`: this PC has a separate graphics card. */
+const facts = (model: Model, graphics: boolean) => [
+  `about ${model.wordErrors} mistakes in 100 words`,
+  `1 hour of audio in ${minutes(graphics ? model.gpuSpeed : model.cpuSpeed)}`,
+  `${size(model.memoryBytes)} memory`,
+];
+
 function ModelCard({
-  model,
+  item,
+  files,
+  facts,
   state,
   recommended,
-  graphics,
   onDownload,
   onCancel,
   onDelete,
 }: {
-  model: Model;
+  item: Item;
+  files: { bytes: number; installed: boolean; partialBytes: number };
+  facts: string[];
   state: Models;
-  recommended: boolean;
-  /** This PC has a separate graphics card. */
-  graphics: boolean;
+  recommended?: boolean;
   onDownload: () => void;
   onCancel: () => void;
   onDelete: () => void;
 }) {
-  const { name, use } = TIERS[model.tier];
-  const { installed, partialBytes, bytes } = model;
-  const download =
-    state.download?.tier === model.tier ? state.download : undefined;
+  const { name, use } = about(item);
+  const { installed, partialBytes, bytes } = files;
+  const download = state.download?.item === item ? state.download : undefined;
   const failure =
-    state.failure?.tier === model.tier ? state.failure.message : undefined;
-  const titleId = `model-${model.tier}`;
+    state.failure?.item === item ? state.failure.message : undefined;
+  const titleId = `model-${item}`;
 
   return (
     <li
@@ -219,9 +245,7 @@ function ModelCard({
             {[
               // Otherwise the button says it.
               installed && size(bytes),
-              `about ${model.wordErrors} mistakes in 100 words`,
-              `1 hour of audio in ${minutes(graphics ? model.gpuSpeed : model.cpuSpeed)}`,
-              `${size(model.memoryBytes)} memory`,
+              ...facts,
             ]
               .filter(Boolean)
               .join(" · ")}

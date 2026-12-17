@@ -3,10 +3,11 @@
 //! until the user removes them. Recordings stay as long as their row does.
 
 use crate::{
-    Segment,
-    engine::{Canceller, Engines, RunError, run_with_fallback},
+    Segment, Turn,
+    engine::{Canceller, Engines, RunError, run, run_with_fallback},
     models::{Models, Tier},
     recorder::repair,
+    speakers,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -18,13 +19,14 @@ use std::{
 };
 use time::{OffsetDateTime, UtcOffset};
 use unmetered_desktop_core::store::write_atomic;
-use unmetered_transcribe_protocol::{Event, Failure, Request};
+use unmetered_transcribe_protocol::{Event, Failure, Request, SpeakersRequest};
 
 /// The format of saved transcripts.
 const VERSION: u32 = 1;
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_JOBS_WAITING: usize = 200;
 const MAX_EDIT_CHARS: usize = 5000;
+const MAX_NAME_CHARS: usize = 60;
 /// About two lines in the list.
 const EXCERPT_CHARS: usize = 160;
 /// How much is shown before the words that were searched for.
@@ -73,6 +75,23 @@ pub struct Job {
     pub message: Option<String>,
     /// The app knows where the sound is, though it may have been moved.
     pub sound: bool,
+    /// The names of the people who speak. Segments refer to them by their place
+    /// here. Empty until speakers were told apart.
+    pub speakers: Vec<String>,
+    /// Speakers are being told apart, or will be.
+    pub labelling: Option<Labelling>,
+    /// Why speakers could not be told apart, for the user.
+    pub speakers_message: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Labelling {
+    /// Otherwise it waits for another file.
+    pub running: bool,
+    pub position_ms: u64,
+    /// How many people speak, if the user knows.
+    pub people: Option<u8>,
 }
 
 /// A row whose name or text contains what was searched for.
@@ -130,7 +149,15 @@ struct Saved {
     /// Set when the file could only be read in part.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     damaged_at_ms: Option<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    speakers: Vec<String>,
     segments: Vec<Segment>,
+}
+
+/// Work for the engine.
+enum Task {
+    Transcribe(PathBuf, Options),
+    Label(Option<u8>),
 }
 
 /// Cheap to clone; all clones share the same state.
@@ -229,6 +256,13 @@ impl Jobs {
         Ok(self.lock().find(id)?.segments.clone())
     }
 
+    /// The text with the names of the speakers.
+    pub fn transcript(&self, id: u64) -> Result<(Vec<Segment>, Vec<String>), String> {
+        let mut state = self.lock();
+        let entry = state.find(id)?;
+        Ok((entry.segments.clone(), entry.job.speakers.clone()))
+    }
+
     /// The file name without its extension, for suggesting an export name.
     pub fn title(&self, id: u64) -> Result<String, String> {
         let Job { name, recorded, .. } = self.lock().find(id)?.job.clone();
@@ -307,6 +341,7 @@ impl Jobs {
             return Ok(());
         }
         let job = &mut state.find(id)?.job;
+        job.labelling = None;
         if job.status == Status::Queued {
             job.status = Status::Cancelled;
         }
@@ -338,6 +373,9 @@ impl Jobs {
         if job.status == Status::Running {
             return Err("This file is still being transcribed. Cancel it first.".into());
         }
+        if job.labelling.as_ref().is_some_and(|l| l.running) {
+            return Err("Its speakers are still being labelled. Cancel that first.".into());
+        }
         // The sound goes first: a transcript without it still works.
         let sound = job.recorded.then(|| self.recording_file(id));
         for file in sound.into_iter().chain([self.file(id)]) {
@@ -360,30 +398,140 @@ impl Jobs {
                 "One section can have at most {MAX_EDIT_CHARS} characters."
             ));
         }
+        self.change(id, |segments, _| {
+            let segment = segments.get_mut(index).ok_or(NO_SECTION)?;
+            // The leading space says that the language separates words by spaces.
+            let space = if segment.text.starts_with(' ') {
+                " "
+            } else {
+                ""
+            };
+            let words: Vec<_> = text.split_whitespace().collect();
+            segment.text = format!("{space}{}", words.join(" "));
+            Ok(())
+        })
+    }
+
+    /// Finds out who speaks when, in the background. Replaces earlier labels.
+    /// `people` is how many speak, if the user knows.
+    pub fn label_speakers(&self, id: u64, people: Option<u8>) -> Result<(), String> {
+        if self.models.speaker_paths().is_none() {
+            return Err("Download the speaker models first.".into());
+        }
+        let mut state = self.lock();
+        let entry = state.find(id)?;
+        if entry.job.status != Status::Done || entry.segments.is_empty() {
+            return Err("Only finished transcripts with text can get speaker labels.".into());
+        }
+        if entry.media.is_none() {
+            return Err("The app does not know where the sound is. Add the file again.".into());
+        }
+        if entry.job.labelling.is_some() {
+            return Ok(());
+        }
+        entry.job.speakers_message = None;
+        entry.job.labelling = Some(Labelling {
+            running: false,
+            position_ms: 0,
+            people: people.map(|p| p.max(1)),
+        });
+        self.start_worker(&mut state)
+    }
+
+    /// Gives a person another name. Two people with the same name become one.
+    pub fn rename_speaker(&self, id: u64, speaker: usize, name: &str) -> Result<(), String> {
+        let name = name.split_whitespace().collect::<Vec<_>>().join(" ");
+        if name.is_empty() {
+            return Err("Enter a name.".into());
+        }
+        if name.chars().count() > MAX_NAME_CHARS {
+            return Err(format!(
+                "A name can have at most {MAX_NAME_CHARS} characters."
+            ));
+        }
+        self.change(id, |segments, names| {
+            let old = names.get_mut(speaker).ok_or(NO_PERSON)?;
+            *old = name.clone();
+            let same = (0..names.len()).find(|&i| i != speaker && names[i] == name);
+            if let Some(same) = same {
+                let theirs = segments.iter_mut().filter(|s| s.speaker == Some(speaker));
+                theirs.for_each(|s| s.speaker = Some(same));
+            }
+            forget_silent(segments, names);
+            Ok(())
+        })
+    }
+
+    /// Corrects who said the sections from `first` to `last`. `None` is someone
+    /// who is not in the list yet.
+    pub fn set_speaker(
+        &self,
+        id: u64,
+        first: usize,
+        last: usize,
+        speaker: Option<usize>,
+    ) -> Result<(), String> {
+        self.change(id, |segments, names| {
+            let speaker = speaker.unwrap_or(names.len());
+            if speaker == names.len() {
+                let free = (1..).map(person).find(|n| !names.contains(n));
+                names.extend(free);
+            }
+            if speaker >= names.len() {
+                return Err(NO_PERSON);
+            }
+            let sections = segments.get_mut(first..=last).ok_or(NO_SECTION)?;
+            sections.iter_mut().for_each(|s| s.speaker = Some(speaker));
+            forget_silent(segments, names);
+            Ok(())
+        })
+    }
+
+    /// Takes all speaker labels away. The text stays.
+    pub fn clear_speakers(&self, id: u64) -> Result<(), String> {
+        self.change(id, |segments, names| {
+            segments.iter_mut().for_each(|s| s.speaker = None);
+            names.clear();
+            Ok(())
+        })
+    }
+
+    /// Changes a finished transcript and saves it, or leaves it as it was.
+    fn change(
+        &self,
+        id: u64,
+        change: impl FnOnce(&mut Vec<Segment>, &mut Vec<String>) -> Result<(), &'static str>,
+    ) -> Result<(), String> {
         let mut state = self.lock();
         let entry = state.find(id)?;
         if entry.job.status != Status::Done {
             return Err("Only finished transcripts can be edited.".into());
         }
-        let segment = entry
-            .segments
-            .get_mut(index)
-            .ok_or("This section no longer exists.")?;
-        // The leading space says that the language separates words by spaces.
-        let space = if segment.text.starts_with(' ') {
-            " "
-        } else {
-            ""
-        };
-        let words: Vec<_> = text.split_whitespace().collect();
-        let new = format!("{space}{}", words.join(" "));
-        let old = std::mem::replace(&mut segment.text, new);
-        if let Err(e) = self.save(entry) {
-            log::error!("saving an edited transcript failed: {:?}", e.kind());
-            entry.segments[index].text = old;
-            return Err("Your change could not be saved. Check that the disk is not full.".into());
+        // Labelling can split sections, so their numbers would no longer fit.
+        if entry.job.labelling.is_some() {
+            return Err("Wait until the speakers are labelled.".into());
         }
-        Ok(())
+        self.apply(entry, change)
+    }
+
+    fn apply(
+        &self,
+        entry: &mut Entry,
+        change: impl FnOnce(&mut Vec<Segment>, &mut Vec<String>) -> Result<(), &'static str>,
+    ) -> Result<(), String> {
+        let before = (entry.segments.clone(), entry.job.speakers.clone());
+        let result = change(&mut entry.segments, &mut entry.job.speakers)
+            .map_err(str::to_owned)
+            .and_then(|()| {
+                self.save(entry).map_err(|e| {
+                    log::error!("saving an edited transcript failed: {:?}", e.kind());
+                    NOT_SAVED.to_owned()
+                })
+            });
+        if result.is_err() {
+            (entry.segments, entry.job.speakers) = before;
+        }
+        result
     }
 
     fn start_worker(&self, state: &mut State) -> Result<(), String> {
@@ -400,34 +548,49 @@ impl Jobs {
         Ok(())
     }
 
-    /// Runs waiting files, oldest first, until none are left.
+    /// Runs waiting files, oldest first, until none are left. Speaker labels
+    /// come before them: they are quick, and the user is looking at the text.
     fn work(&self) {
         loop {
             let canceller = Arc::new(Canceller::default());
-            let (id, path, options) = {
+            let (id, task) = {
                 let mut state = self.lock();
                 state.running = None;
-                let next = state
-                    .entries
-                    .iter()
-                    .rposition(|e| e.job.status == Status::Queued);
+                let find = |waits: fn(&Job) -> bool| {
+                    let mut entries = state.entries.iter();
+                    entries.rposition(|e| waits(&e.job))
+                };
+                let next = find(|job| job.labelling.is_some())
+                    .or_else(|| find(|job| job.status == Status::Queued));
                 let Some(index) = next else {
                     state.working = false;
                     return;
                 };
                 let entry = &mut state.entries[index];
-                let Some(Source { path, options }) = &entry.source else {
+                let task = if let Some(labelling) = &mut entry.job.labelling {
+                    labelling.running = true;
+                    Task::Label(labelling.people)
+                } else if let Some(Source { path, options }) = &entry.source {
+                    entry.job.status = Status::Running;
+                    Task::Transcribe(path.clone(), options.clone())
+                } else {
                     entry.job.status = Status::Failed; // never queued without one
                     continue;
                 };
-                let (path, options) = (path.clone(), options.clone());
-                entry.job.status = Status::Running;
                 let id = entry.job.id;
                 state.running = Some((id, canceller.clone()));
-                (id, path, options)
+                (id, task)
             };
-            let result = self.transcribe(id, path, options, &canceller);
-            self.finish(id, result);
+            match task {
+                Task::Transcribe(path, options) => {
+                    let result = self.transcribe(id, path, options, &canceller);
+                    self.finish(id, result);
+                }
+                Task::Label(people) => {
+                    let result = self.find_speakers(id, people, &canceller);
+                    self.finish_labelling(id, result);
+                }
+            }
         }
     }
 
@@ -476,6 +639,71 @@ impl Jobs {
         })
     }
 
+    fn find_speakers(
+        &self,
+        id: u64,
+        people: Option<u8>,
+        canceller: &Canceller,
+    ) -> Result<Vec<Turn>, RunError> {
+        let [turns_model, voices_model] = self
+            .models
+            .speaker_paths()
+            .ok_or(RunError::Failed(Failure::Model))?;
+        let request = SpeakersRequest {
+            turns_model,
+            voices_model,
+            media: self
+                .sound(id)
+                .ok_or(RunError::Failed(Failure::Unreadable))?,
+            threads: threads(),
+            people,
+        };
+        let mut turns = Vec::new();
+        run(
+            &self.engines.cpu,
+            &request,
+            canceller,
+            |event| match event {
+                Event::Turn(turn) => turns.push(turn),
+                Event::Progress { position_ms } => {
+                    if let Ok(entry) = self.lock().find(id)
+                        && let Some(labelling) = &mut entry.job.labelling
+                    {
+                        labelling.position_ms = position_ms;
+                    }
+                }
+                _ => {}
+            },
+        )?;
+        Ok(turns)
+    }
+
+    fn finish_labelling(&self, id: u64, result: Result<Vec<Turn>, RunError>) {
+        // Not under the lock, as it takes a moment for a long file. Nothing else
+        // changes the text in the meantime.
+        let result = result.and_then(|turns| {
+            let segments = self.segments(id).map_err(|_| RunError::Cancelled)?;
+            Ok(speakers::label(&segments, &turns))
+        });
+        let mut state = self.lock();
+        let Ok(entry) = state.find(id) else { return };
+        entry.job.labelling = None;
+        let saved = match result {
+            Err(RunError::Cancelled) => return,
+            Err(e) => {
+                log::error!("labelling speakers failed: {e:?}");
+                Err(explain_labelling(e).to_owned())
+            }
+            Ok((_, 0)) => Err("No voices could be told apart in this file.".to_owned()),
+            Ok((labelled, people)) => self.apply(entry, |segments, names| {
+                *segments = labelled;
+                *names = (1..=people).map(person).collect();
+                Ok(())
+            }),
+        };
+        entry.job.speakers_message = saved.err();
+    }
+
     /// Clears what an earlier attempt produced.
     fn reset(&self, id: u64, language: Option<String>, fell_back: bool) {
         if let Ok(entry) = self.lock().find(id) {
@@ -499,7 +727,7 @@ impl Jobs {
             Event::Language { code } => entry.job.language = Some(code),
             Event::Progress { position_ms } => entry.job.position_ms = position_ms,
             Event::Segment(segment) => entry.segments.push(segment),
-            Event::Preview { .. } | Event::Done | Event::Failed { .. } => {}
+            Event::Turn(_) | Event::Preview { .. } | Event::Done | Event::Failed { .. } => {}
         }
     }
 
@@ -558,6 +786,7 @@ impl Jobs {
             gpu: job.gpu.clone(),
             media: entry.media.clone().filter(|_| !job.recorded),
             damaged_at_ms: entry.damaged_at_ms,
+            speakers: job.speakers.clone(),
             segments: entry.segments.clone(),
         };
         write_atomic(&self.file(job.id), &serde_json::to_vec(&saved)?)
@@ -576,6 +805,30 @@ impl Jobs {
     }
 }
 
+const NO_SECTION: &str = "This section no longer exists.";
+const NO_PERSON: &str = "This person is no longer in the list.";
+const NOT_SAVED: &str = "Your change could not be saved. Check that the disk is not full.";
+
+/// The name of someone until the user gives a better one. Counted from 1.
+fn person(number: usize) -> String {
+    format!("Person {number}")
+}
+
+/// Takes people without any text off the list.
+fn forget_silent(segments: &mut [Segment], names: &mut Vec<String>) {
+    for gone in (0..names.len()).rev() {
+        if segments.iter().any(|s| s.speaker == Some(gone)) {
+            continue;
+        }
+        names.remove(gone);
+        for speaker in segments.iter_mut().filter_map(|s| s.speaker.as_mut()) {
+            if *speaker > gone {
+                *speaker -= 1;
+            }
+        }
+    }
+}
+
 fn waiting_entry(id: u64, name: String, path: PathBuf, options: &Options) -> Entry {
     Entry {
         job: Job {
@@ -591,6 +844,9 @@ fn waiting_entry(id: u64, name: String, path: PathBuf, options: &Options) -> Ent
             fell_back: false,
             message: None,
             sound: true,
+            speakers: Vec::new(),
+            labelling: None,
+            speakers_message: None,
         },
         segments: Vec::new(),
         media: Some(path.clone()),
@@ -691,6 +947,20 @@ pub(crate) fn explain(error: RunError) -> &'static str {
                  model can help."
             }
         },
+    }
+}
+
+fn explain_labelling(error: RunError) -> &'static str {
+    match error {
+        RunError::Failed(Failure::Model) => {
+            "The speaker models could not be loaded. Delete them on the Models page and \
+             download them again."
+        }
+        RunError::Failed(Failure::Engine) | RunError::Crashed => {
+            "Labelling the speakers stopped unexpectedly. The PC may be low on memory: close \
+             other programs and try again."
+        }
+        e => explain(e),
     }
 }
 
@@ -795,6 +1065,9 @@ fn load_one(path: &Path) -> Option<Entry> {
             fell_back: false,
             message: saved.damaged_at_ms.map(damaged),
             sound: false, // set by `row`
+            speakers: saved.speakers,
+            labelling: None,
+            speakers_message: None,
         },
         segments: saved.segments,
         media: saved.media,
@@ -806,7 +1079,7 @@ fn load_one(path: &Path) -> Option<Entry> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::models::catalog;
+    use crate::models::{ModelFile, catalog, speaker_files};
     use std::time::{Duration, Instant};
 
     /// Built by `cargo test` from `examples/fake_engine.rs`.
@@ -844,9 +1117,10 @@ pub(crate) mod tests {
         pub fn models(&self) -> Models {
             let mut models = catalog();
             for m in &mut models {
-                m.bytes = 5;
+                m.file.bytes = 5;
             }
-            Models::new(self.dir.path().join("models"), models)
+            let speakers = speaker_files().map(|file| ModelFile { bytes: 5, ..file });
+            Models::new(self.dir.path().join("models"), models, speakers)
         }
 
         fn open(&self) -> Jobs {
@@ -946,6 +1220,133 @@ pub(crate) mod tests {
         jobs.remove(job.id).unwrap();
         assert!(jobs.list().is_empty());
         assert!(setup.open().list().is_empty());
+    }
+
+    const CONVERSATION: &str = "say 0 2000  Hello.\nsay 2000 4000  Hi. You?\n\
+        say 4000 5000  Fine.\ndone\nspeakers-turn 0 2000 3\n\
+        speakers-turn 2000 3000 1\nspeakers-turn 3000 5000 3\n";
+
+    fn install_speakers(setup: &Setup) {
+        for file in speaker_files() {
+            fs::write(setup.dir.path().join("models").join(file.name), "model").unwrap();
+        }
+    }
+
+    fn label(jobs: &Jobs, id: u64, people: Option<u8>) -> Job {
+        jobs.label_speakers(id, people).unwrap();
+        let list = wait(jobs, |l| l.iter().all(|j| j.labelling.is_none()));
+        list.into_iter().find(|j| j.id == id).unwrap()
+    }
+
+    /// The text and the speaker's name of each section.
+    fn spoken(jobs: &Jobs, id: u64) -> Vec<(String, String)> {
+        let names = jobs.lock().find(id).unwrap().job.speakers.clone();
+        let segments = jobs.segments(id).unwrap().into_iter();
+        let named = segments.map(|s| {
+            let name = s.speaker.map(|n| names[n].clone());
+            (s.text.trim().to_owned(), name.unwrap_or_default())
+        });
+        named.collect()
+    }
+
+    #[test]
+    fn speakers_are_labelled_renamed_corrected_and_kept() {
+        let setup = Setup::new();
+        let jobs = setup.open();
+        let id = run_one(&jobs, setup.file("talk.mp3", CONVERSATION), false).id;
+        assert!(jobs.label_speakers(id, None).is_err()); // no models yet
+        install_speakers(&setup);
+        let job = label(&jobs, id, None);
+        assert_eq!(job.speakers, ["Person 1", "Person 2"]);
+        let is = |jobs: &Jobs, expected: &[(&str, &str)]| {
+            let spoken = spoken(jobs, id);
+            let spoken: Vec<_> = spoken
+                .iter()
+                .map(|(a, b)| (a.as_str(), b.as_str()))
+                .collect();
+            assert_eq!(spoken, expected);
+        };
+        is(
+            &jobs,
+            &[
+                ("Hello.", "Person 1"),
+                ("Hi.", "Person 2"),
+                ("You?", "Person 1"),
+                ("Fine.", "Person 1"),
+            ],
+        );
+
+        jobs.rename_speaker(id, 0, "  Anna\n B ").unwrap();
+        assert!(jobs.rename_speaker(id, 0, " ").is_err());
+        assert!(jobs.rename_speaker(id, 2, "x").is_err());
+        assert!(jobs.rename_speaker(id, 0, &"x".repeat(61)).is_err());
+        jobs.set_speaker(id, 2, 3, None).unwrap();
+        assert!(jobs.set_speaker(id, 0, 9, Some(0)).is_err());
+        assert!(jobs.set_speaker(id, 0, 0, Some(7)).is_err());
+        drop(jobs);
+        let jobs = setup.open();
+        is(
+            &jobs,
+            &[
+                ("Hello.", "Anna B"),
+                ("Hi.", "Person 2"),
+                ("You?", "Person 1"),
+                ("Fine.", "Person 1"),
+            ],
+        );
+
+        // The same name means the same person. People without text disappear.
+        jobs.rename_speaker(id, 2, "Anna B").unwrap();
+        jobs.set_speaker(id, 1, 1, Some(0)).unwrap();
+        assert_eq!(jobs.list()[0].speakers, ["Anna B"]);
+        assert!(spoken(&jobs, id).iter().all(|(_, name)| name == "Anna B"));
+
+        assert_eq!(label(&jobs, id, Some(1)).speakers, ["Person 1"]);
+        jobs.clear_speakers(id).unwrap();
+        assert!(setup.open().list()[0].speakers.is_empty());
+        assert!(
+            jobs.segments(id)
+                .unwrap()
+                .iter()
+                .all(|s| s.speaker.is_none())
+        );
+    }
+
+    #[test]
+    fn labelling_can_fail_or_be_cancelled_without_harm() {
+        let setup = Setup::new();
+        install_speakers(&setup);
+        let jobs = setup.open();
+        for (end, message) in [
+            ("speakers-fail unreadable", Some("could not be opened")),
+            ("speakers-crash", Some("stopped unexpectedly")),
+            ("", Some("No voices")),
+        ] {
+            let file = setup.file("talk.mp3", &format!("{HELLO}{end}\n"));
+            let id = run_one(&jobs, file, false).id;
+            let job = label(&jobs, id, None);
+            assert_eq!(job.status, Status::Done);
+            let shown = job.speakers_message.unwrap_or_default();
+            assert!(message.is_some_and(|m| shown.contains(m)), "{shown}");
+            assert_eq!(jobs.segments(id).unwrap().len(), 2);
+            jobs.remove(id).unwrap();
+        }
+
+        let file = setup.file("slow.mp3", &format!("{HELLO}speakers-wait\n"));
+        let id = run_one(&jobs, file.clone(), false).id;
+        let other = run_one(&jobs, file, false).id;
+        jobs.label_speakers(id, None).unwrap();
+        wait(&jobs, |l| {
+            l[1].labelling.as_ref().is_some_and(|l| l.running)
+        });
+        jobs.label_speakers(other, None).unwrap();
+        assert!(jobs.edit(id, 0, "x").is_err() && jobs.remove(id).is_err());
+        jobs.cancel(other).unwrap();
+        jobs.cancel(id).unwrap();
+        let list = wait(&jobs, |l| l.iter().all(|j| j.labelling.is_none()));
+        assert!(list.iter().all(|j| j.speakers_message.is_none()));
+        assert!(wait_idle(&jobs));
+        jobs.edit(id, 0, "x").unwrap();
     }
 
     #[test]
@@ -1111,6 +1512,21 @@ pub(crate) mod tests {
         assert!(jobs.new_recording().0 > id);
         jobs.retry(id, &options(false)).unwrap();
         assert_eq!(wait(&jobs, ended)[0].status, Status::Done);
+    }
+
+    /// Saved by the version before speaker labels.
+    #[test]
+    fn transcripts_without_speakers_still_open() {
+        let setup = Setup::new();
+        let dir = setup.dir.path().join("transcripts");
+        fs::create_dir_all(&dir).unwrap();
+        let saved = r#"{"version":1,"id":1,"name":"a.mp3","tier":"fast","language":"en",
+            "durationMs":1000,"gpu":null,
+            "segments":[{"startMs":0,"endMs":1000,"text":" Hello."}]}"#;
+        fs::write(dir.join("1.json"), saved).unwrap();
+        let (segments, speakers) = setup.open().transcript(1).unwrap();
+        assert_eq!(segments[0].text, " Hello.");
+        assert_eq!((segments[0].speaker, speakers.len()), (None, 0));
     }
 
     #[test]

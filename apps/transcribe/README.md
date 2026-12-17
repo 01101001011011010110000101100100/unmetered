@@ -3,9 +3,9 @@
 A Windows app for private, offline transcription and dictation. Free, open
 source, no account and no tracking.
 
-**Early development (0.1.0).** The app downloads a speech model, transcribes
-audio and video files and microphone recordings, exports TXT, SRT and VTT, and
-types what you say into other apps.
+**Version 1.0.0.** The app downloads a speech model, transcribes
+audio and video files and microphone recordings, labels who is speaking, exports
+TXT, SRT and VTT, and types what you say into other apps.
 
 ## Develop
 
@@ -55,6 +55,8 @@ pnpm --filter @unmetered/transcribe e2e
   file. It reads media through Windows and runs whisper.cpp. Built twice: for the
   processor and for graphics cards (Vulkan).
 - `../../crates/transcribe-protocol/`: the messages between the two.
+- `../../crates/speakers/`: finds out who speaks when. It knows nothing about this
+  app, so other apps can use it.
 - `../../crates/desktop-core/`: settings, logging, verified downloads and hardware
   detection, for reuse by later desktop apps.
 
@@ -68,6 +70,9 @@ also accept `UNMETERED_TEST_*` variables for the tests. Release builds do not.
 Three Whisper models (MIT), converted by the whisper.cpp project and pinned to one
 revision on huggingface.co. The catalog in `crates/transcribe-core/src/models.rs`
 fixes each size and SHA-256. A file gets its final name only after both match.
+
+Speaker labels need two more models, 35 MB together: pyannote segmentation 3.0 (MIT)
+and WeSpeaker CAM++ (Apache-2.0). They run on the processor.
 
 A download starts only when the user presses Download or Resume. It is the app's
 only network access. A lost connection is retried and can be resumed; Cancel

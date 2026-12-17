@@ -1,0 +1,57 @@
+# Publishes the Windows installer of Transcribe as a GitHub release.
+# Push a tag such as transcribe-v1.0.0. It must match the version of the app.
+# The same checks and build as in desktop.yml run first. The installer is not
+# signed yet; the release notes say so.
+name: Release Transcribe
+
+on:
+  push:
+    tags: ["transcribe-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag matches the version of the app
+        run: |
+          version=$(jq -r .version apps/transcribe/package.json)
+          test "$GITHUB_REF_NAME" = "transcribe-v$version"
+          grep -qx "version = \"$version\"" apps/transcribe/src-tauri/Cargo.toml
+
+  build:
+    needs: version
+    uses: ./.github/workflows/desktop.yml
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: unmetered-transcribe-unsigned-installer
+          path: installer
+      # The website links to this file name.
+      - name: Name the installer and write its checksum
+        run: |
+          mkdir dist
+          mv installer/*.exe "dist/Unmetered-Transcribe-${GITHUB_REF_NAME#transcribe-v}-setup.exe"
+          cd dist
+          sha256sum *.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      # Not marked as the latest release: the extension pages link to that.
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/*
+          --title "Unmetered Transcribe ${GITHUB_REF_NAME#transcribe-v}"
+          --notes-file apps/transcribe/release/RELEASE_NOTES.md
+          --latest=false
+          --verify-tag

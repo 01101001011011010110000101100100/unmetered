@@ -116,6 +116,7 @@ impl Engine {
                     start_ms: start,
                     end_ms: time(s.end_timestamp).max(start),
                     text: s.text,
+                    speaker: None,
                 }));
             }
         });

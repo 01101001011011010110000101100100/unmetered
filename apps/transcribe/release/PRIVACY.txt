@@ -1,5 +1,5 @@
 Unmetered Transcribe - Privacy policy
-Last updated 16 December 2026, applies to version 0.1.0
+Last updated 17 December 2026, applies to version 1.0.0
 
 Unmetered Transcribe turns speech into text on your PC. Your audio, video and
 text never leave it. There is no account, no tracking and no advertising.
@@ -15,14 +15,17 @@ WHAT THE APP USES
 - The clipboard, to insert dictated text. What was on it is put back afterwards.
   Inserted text is kept out of the Windows clipboard history. If the text can
   only be copied, it is like any other copied text, and Windows may keep it there.
+- When you label speakers: the voices in that file, to tell them apart. They are
+  compared only with each other, and what the app learns about a voice is not
+  kept.
 - Your processor, memory and graphics card, to recommend a model.
 
 
 WHAT USES THE INTERNET
 
-- Downloading a speech model, only when you press Download or Resume. The model
-  comes from huggingface.co. That site sees your IP address, as with any
-  download, but nothing about you, your files or your text.
+- Downloading a speech model or the models for speaker labels, only when you
+  press Download or Resume. They come from huggingface.co. That site sees your IP
+  address, as with any download, but nothing about you, your files or your text.
 - Support links open your browser, only when you click them.
 - The installer gets Microsoft WebView2 from Microsoft if your PC does not have
   it. WebView2 is the part of Windows that draws the app's window. Microsoft
@@ -34,11 +37,12 @@ Everything else works offline. The app does not look for updates by itself.
 
 WHAT IS STORED ON YOUR PC
 
-- Transcripts, and where each added file is: until you delete the row.
+- Transcripts with the speakers' names, and where each added file is: until you
+  delete the row.
 - Recordings: until you delete the row.
 - Dictation: the sound is deleted once it is text. Only the last text is kept, in
   memory, until you quit the app.
-- Speech models: until you delete them on the Models page.
+- Downloaded models: until you delete them on the Models page.
 - Settings and error logs. Logs never contain audio, text or window names.
 
 They are in these two folders:

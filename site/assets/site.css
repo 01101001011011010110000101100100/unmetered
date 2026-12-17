@@ -2670,6 +2670,14 @@ footer {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+.tr-line strong {
+  display: block;
+  color: #fff;
+  font-weight: 600;
+}
+.tr-line strong.two {
+  color: #93c5fd;
+}
 .s2 .tr-line:nth-of-type(3),
 .s3 .tr-line:nth-of-type(4),
 .s4 .tr-line:nth-of-type(5) {

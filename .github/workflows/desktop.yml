@@ -1,10 +1,13 @@
 # Checks, builds and tests the Windows desktop apps. Separate from the
 # extension CI: it needs Rust and Windows and runs only for desktop changes.
-# The installer is an unsigned test build, kept as a workflow artifact only.
+# The installer is unsigned and kept as a workflow artifact. release-transcribe.yml
+# runs this same workflow before it publishes a release.
 name: Desktop
 
 on:
+  workflow_call:
   push:
+    branches: ["**"] # not tags
     paths: &paths
       - "apps/transcribe/**"
       - "crates/**"
@@ -21,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: desktop-${{ github.ref }}
+  group: desktop-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -55,7 +58,7 @@ jobs:
       - run: pnpm --filter @unmetered/transcribe desktop:build
       - uses: actions/upload-artifact@v7
         with:
-          name: unmetered-transcribe-unsigned-test-installer
+          name: unmetered-transcribe-unsigned-installer
           path: target/release/bundle/nsis/*.exe
           if-no-files-found: error
           retention-days: 7

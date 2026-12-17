@@ -7,5 +7,6 @@ pub mod jobs;
 pub mod microphone;
 pub mod models;
 pub mod recorder;
+pub mod speakers;
 
-pub use unmetered_transcribe_protocol::Segment;
+pub use unmetered_transcribe_protocol::{Segment, Turn};

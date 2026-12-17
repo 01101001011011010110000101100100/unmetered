@@ -6,7 +6,7 @@
     <title>Unmetered Transcribe: offline speech to text for Windows</title>
     <meta
       name="description"
-      content="Free, open-source speech to text for Windows. Transcribe audio, video and voice messages, or dictate into other apps. Your audio never leaves your PC."
+      content="Free, open-source speech to text for Windows. Transcribe audio, video and voice messages, see who is speaking, or dictate into other apps. Your audio never leaves your PC."
     />
     <meta name="theme-color" content="#0b0d11" />
     <link rel="canonical" href="https://unmeteredlabs.com/transcribe/" />
@@ -16,7 +16,7 @@
     />
     <meta
       property="og:description"
-      content="Free, open-source speech to text for Windows. Transcribe audio, video and voice messages, or dictate into other apps. Your audio never leaves your PC."
+      content="Free, open-source speech to text for Windows. Transcribe audio, video and voice messages, see who is speaking, or dictate into other apps. Your audio never leaves your PC."
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://unmeteredlabs.com/transcribe/" />
@@ -101,18 +101,18 @@
               height="64"
             />
             <div class="product-meta">
-              <span class="badge lime">v0.1.0 · early version</span
+              <span class="badge lime">Version 1.0</span
               ><span class="badge">Windows</span
               ><span class="badge">Works offline</span>
             </div>
             <h1>Unmetered Transcribe</h1>
             <p class="tagline">
               Turn recordings, videos and voice messages into text on your own
-              PC.
+              PC, and see who said what.
             </p>
             <div class="cta-row">
               <a class="btn btn-primary" href="#get"
-                >How to get it
+                >Download for Windows
                 <svg aria-hidden="true">
                   <use href="../assets/icons.svg#i-arrow" /></svg></a
               ><a
@@ -150,6 +150,16 @@
                   ><span
                     >Click a time to hear that part. Click the text to fix
                     it.</span
+                  >
+                </div>
+              </li>
+              <li>
+                <svg><use href="../assets/icons.svg#i-check" /></svg>
+                <div>
+                  <b>See who is speaking</b
+                  ><span
+                    >Label the people in a conversation, then rename and correct
+                    them.</span
                   >
                 </div>
               </li>
@@ -223,13 +233,25 @@
                     ><i style="--i: 29; --h: 50%"></i>
                   </div>
                   <div class="tr-line">
-                    <b>0:00</b>Thanks for making the time today.
+                    <b>0:00</b
+                    ><span
+                      ><strong>Maria</strong>Thanks for making the time
+                      today.</span
+                    >
                   </div>
                   <div class="tr-line">
-                    <b>0:04</b>Happy to. Where should we start?
+                    <b>0:04</b
+                    ><span
+                      ><strong class="two">Sam</strong>Happy to. Where should we
+                      start?</span
+                    >
                   </div>
                   <div class="tr-line">
-                    <b>0:07</b>Tell me how the project began.
+                    <b>0:07</b
+                    ><span
+                      ><strong>Maria</strong>Tell me how the project
+                      began.</span
+                    >
                   </div>
                   <div class="tr-out">
                     <span>TXT</span><span>SRT</span><span>VTT</span
@@ -242,6 +264,38 @@
           </div>
         </article>
       </div>
+      <section class="section tight">
+        <div class="wrap">
+          <h2>Small, fast and reliable.</h2>
+          <div class="stats" style="margin-top: 32px">
+            <div class="stat">
+              <div class="stat-num">9 MB</div>
+              <div class="stat-label">
+                installer. You add the speech model you want in the app.
+              </div>
+            </div>
+            <div class="stat">
+              <div class="stat-num">1 min</div>
+              <div class="stat-label">
+                for an hour of clear speech on our test PC, with a graphics
+                card.
+              </div>
+            </div>
+            <div class="stat">
+              <div class="stat-num">Who?</div>
+              <div class="stat-label">
+                New: speaker labels show who said what in a conversation.
+              </div>
+            </div>
+            <div class="stat">
+              <div class="stat-num zero">0</div>
+              <div class="stat-label">
+                bytes of audio or text uploaded. It works offline.
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
       <section class="section tight">
         <div class="wrap">
           <h2>Details</h2>
@@ -257,6 +311,7 @@
                 <li>Balanced: 488 MB</li>
                 <li>Maximum accuracy: 874 MB</li>
               </ul>
+              <p>Speaker labels are optional and need another 35 MB.</p>
             </div>
             <div class="fact">
               <h3>Runs on ordinary PCs</h3>
@@ -266,9 +321,26 @@
               </p>
             </div>
             <div class="fact">
+              <h3>Speaker labels</h3>
+              <p>
+                For interviews, meetings and calls. The app tells the voices
+                apart and marks each change of speaker. Give people their names,
+                correct a sentence with two clicks, and keep the names when you
+                save.
+              </p>
+            </div>
+            <div class="fact">
+              <h3>Your work is kept</h3>
+              <p>
+                A recording is saved while you speak, so a crash does not lose
+                it. Finished texts stay on your PC until you delete them, and an
+                interrupted model download can continue.
+              </p>
+            </div>
+            <div class="fact">
               <h3>What uses the internet</h3>
               <p>
-                Only the model download, when you press Download. The app has no
+                Only model downloads, when you press Download. The app has no
                 account and does not look for updates by itself.
               </p>
             </div>
@@ -277,8 +349,9 @@
               <p>
                 Speech recognition makes mistakes, especially with names, so
                 check important text. On a slow PC the largest model takes
-                longer than the recording itself. Protected files cannot be
-                read.
+                longer than the recording itself. Speaker labels can mix people
+                up, mostly when they talk at the same time. Protected files
+                cannot be read.
               </p>
             </div>
           </div>
@@ -289,39 +362,46 @@
           <div class="install">
             <div>
               <span class="eyebrow">Get it</span>
-              <h2>The installer is not out yet.</h2>
+              <h2>Free for Windows.</h2>
               <p class="section-lead">
-                Transcribe is in its last tests. The installer will appear on
-                the downloads page when they are done.
+                A 9 MB installer for 64-bit Windows, checked on Windows 11. No
+                account, no trial, no limits.
               </p>
               <div class="cta-row" style="margin-top: 28px">
                 <a
                   class="btn btn-primary"
-                  href="https://github.com/01101001011011010110000101100100/unmetered/releases"
+                  href="https://github.com/01101001011011010110000101100100/unmetered/releases/download/transcribe-v1.0.0/Unmetered-Transcribe-1.0.0-setup.exe"
                   rel="noopener"
-                  >Open the downloads page
+                  >Download version 1.0.0
                   <svg aria-hidden="true">
-                    <use href="../assets/icons.svg#i-arrow" /></svg
-                ></a>
+                    <use href="../assets/icons.svg#i-arrow" /></svg></a
+                ><a
+                  class="btn btn-ghost"
+                  href="https://github.com/01101001011011010110000101100100/unmetered/releases/tag/transcribe-v1.0.0"
+                  rel="noopener"
+                  >Notes and checksum</a
+                >
               </div>
             </div>
             <div class="steps">
               <div class="step">
                 <div>
-                  <p>Can you build software?</p>
+                  <p>Open the installer</p>
                   <span class="muted" style="font-size: 14px"
-                    >You can already build it yourself. Follow
+                    >Windows may warn about an unknown publisher, because the
+                    installer is not signed yet. Choose “More info”, then “Run
+                    anyway”. Or
                     <a
                       href="https://github.com/01101001011011010110000101100100/unmetered/blob/master/apps/transcribe/README.md#develop"
                       rel="noopener"
-                      >the instructions for developers</a
+                      >build it yourself</a
                     >.</span
                   >
                 </div>
               </div>
               <div class="step">
                 <div>
-                  <p>Install and choose a model</p>
+                  <p>Choose a speech model</p>
                   <span class="muted" style="font-size: 14px"
                     >The app suggests the one that suits your PC.</span
                   >

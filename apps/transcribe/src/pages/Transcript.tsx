@@ -6,25 +6,41 @@ import {
   DropdownMenuTrigger,
   cn,
   EmptyState,
+  Progress,
   recordSuccessfulUse,
   Spinner,
   useToast,
 } from "@unmetered/ui";
-import { ArrowLeft, ChevronDown, CircleAlert, Copy, Play } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronDown,
+  CircleAlert,
+  Copy,
+  Play,
+  UserRound,
+  UsersRound,
+} from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import {
+  cancelJob,
+  clearSpeakers,
   editSegment,
   errorText,
   exportRecording,
   exportTranscript,
   getTranscript,
   getTranscriptText,
+  labelSpeakers,
+  renameSpeaker,
+  setSpeaker,
   type Format,
   type Job,
+  type Jobs,
   type Segment,
 } from "../api";
 import { clock, languageName, TIERS } from "../labels";
 import { Player } from "../Player";
+import { LabelDialog, RenameDialog, SpeakerMenu } from "../speakers";
 
 const POLL_MS = 1000;
 const FORMATS: { format: Format; label: string }[] = [
@@ -33,7 +49,16 @@ const FORMATS: { format: Format; label: string }[] = [
   { format: "vtt", label: "Web subtitles (VTT)" },
 ];
 
-export function Transcript({ job, onBack }: { job: Job; onBack: () => void }) {
+export function Transcript({
+  job,
+  onChange,
+  onBack,
+}: {
+  job: Job;
+  /** The list changed along with the transcript. */
+  onChange: (jobs: Jobs) => void;
+  onBack: () => void;
+}) {
   const toast = useToast();
   const [segments, setSegments] = useState<Segment[]>();
   const [loadError, setLoadError] = useState<string>();
@@ -42,7 +67,10 @@ export function Transcript({ job, onBack }: { job: Job; onBack: () => void }) {
   /** The section being played. */
   const [current, setCurrent] = useState(-1);
   const [broken, setBroken] = useState(false);
-  const { id, status } = job;
+  const { id, status, speakers, labelling } = job;
+  const isLabelling = labelling !== null;
+  const [asking, setAsking] = useState(false);
+  const [renaming, setRenaming] = useState<number>();
   const playable = job.sound && !broken;
   const fail = useCallback(
     (e: unknown) => toast({ tone: "error", title: errorText(e) }),
@@ -62,7 +90,8 @@ export function Transcript({ job, onBack }: { job: Job; onBack: () => void }) {
     if (status !== "running") return;
     const timer = setInterval(() => void refresh(), POLL_MS);
     return () => clearInterval(timer);
-  }, [refresh, status]);
+    // Labels arrive all at once, and can split sections.
+  }, [refresh, status, isLabelling]);
 
   const copy = async () => {
     try {
@@ -93,6 +122,25 @@ export function Transcript({ job, onBack }: { job: Job; onBack: () => void }) {
     },
     [fail, id, refresh],
   );
+  /** Resolves to false after a failure, which is shown. */
+  const apply = useCallback(
+    async (change: Promise<Jobs>) => {
+      try {
+        onChange(await change);
+        await refresh();
+        return true;
+      } catch (e) {
+        fail(e);
+        return false;
+      }
+    },
+    [fail, onChange, refresh],
+  );
+  const choose = useCallback(
+    (first: number, last: number, speaker: number | null) =>
+      void apply(setSpeaker(id, first, last, speaker)),
+    [apply, id],
+  );
   const play = useCallback((ms: number) => {
     if (!audio.current) return;
     audio.current.currentTime = ms / 1000;
@@ -104,6 +152,7 @@ export function Transcript({ job, onBack }: { job: Job; onBack: () => void }) {
       (segments?.filter((s) => s.startMs <= ms + 20).length ?? 0) - 1,
     );
   const empty = !segments?.length;
+  const editable = status === "done" && !isLabelling;
 
   return (
     <>
@@ -136,7 +185,40 @@ export function Transcript({ job, onBack }: { job: Job; onBack: () => void }) {
                 .join(" · ")}
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {status === "done" &&
+              !empty &&
+              job.sound &&
+              (speakers.length > 0 ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="sm" disabled={isLabelling}>
+                      <UsersRound aria-hidden="true" />
+                      Speakers
+                      <ChevronDown aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setAsking(true)}>
+                      Label again
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => void apply(clearSpeakers(id))}
+                    >
+                      Remove labels
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <Button
+                  size="sm"
+                  disabled={isLabelling}
+                  onClick={() => setAsking(true)}
+                >
+                  <UsersRound aria-hidden="true" />
+                  Label speakers
+                </Button>
+              ))}
             <Button size="sm" disabled={empty} onClick={() => void copy()}>
               <Copy aria-hidden="true" />
               Copy
@@ -181,10 +263,35 @@ export function Transcript({ job, onBack }: { job: Job; onBack: () => void }) {
           )}
           {status === "running"
             ? "Still transcribing. New text appears here."
-            : status === "done" && !empty
-              ? `${playable ? "Click a time to listen from there, or the text to correct it." : "Click the text to correct it."} Changes are saved automatically.`
-              : job.message}
+            : labelling
+              ? labelling.running
+                ? "Listening for who speaks when. You can correct the text afterwards."
+                : "The speakers are labelled as soon as another file is done."
+              : status === "done" && !empty
+                ? `${playable ? "Click a time to listen from there, or the text to correct it." : "Click the text to correct it."} Changes are saved automatically.`
+                : job.message}
         </p>
+        {labelling && (
+          <div className="flex items-center gap-3">
+            <Progress
+              className="min-w-0 flex-1"
+              label="Labelling speakers"
+              value={
+                labelling.running && job.durationMs
+                  ? Math.min(1, labelling.positionMs / job.durationMs)
+                  : undefined
+              }
+            />
+            <Button size="sm" onClick={() => void apply(cancelJob(id))}>
+              Cancel
+            </Button>
+          </div>
+        )}
+        {job.speakersMessage && (
+          <p role="alert" className="text-[12.5px] text-danger">
+            {job.speakersMessage}
+          </p>
+        )}
       </header>
 
       {segments ? (
@@ -196,7 +303,13 @@ export function Transcript({ job, onBack }: { job: Job; onBack: () => void }) {
               index={index}
               segment={segment}
               current={index === current}
-              onEdit={status === "done" ? edit : undefined}
+              names={speakers}
+              // Where the same person starts and stops speaking.
+              starts={segments[index - 1]?.speaker !== segment.speaker}
+              until={lastOf(segments, index)}
+              onSpeaker={editable ? choose : undefined}
+              onRename={setRenaming}
+              onEdit={editable ? edit : undefined}
               onPlay={playable ? play : undefined}
             />
           ))}
@@ -228,14 +341,44 @@ export function Transcript({ job, onBack }: { job: Job; onBack: () => void }) {
             : "To listen here, add the file again. Older transcripts don't know where their sound is."}
         </p>
       )}
+      <LabelDialog
+        open={asking}
+        again={speakers.length > 0}
+        onOpenChange={setAsking}
+        onStart={(people) => void apply(labelSpeakers(id, people))}
+      />
+      <RenameDialog
+        name={renaming === undefined ? undefined : speakers[renaming]}
+        onClose={() => setRenaming(undefined)}
+        onRename={(name) =>
+          renaming === undefined
+            ? Promise.resolve(true)
+            : apply(renameSpeaker(id, renaming, name))
+        }
+      />
     </>
   );
+}
+
+/** The last section of what one person says without a break. */
+function lastOf(segments: Segment[], index: number) {
+  const { speaker } = segments[index] ?? {};
+  if (speaker === undefined || segments[index - 1]?.speaker === speaker)
+    return index; // only needed for the first one
+  let last = index;
+  while (segments[last + 1]?.speaker === speaker) last++;
+  return last;
 }
 
 const Section = memo(function Section({
   index,
   segment,
   current,
+  names,
+  starts,
+  until,
+  onSpeaker,
+  onRename,
   onEdit,
   onPlay,
 }: {
@@ -243,6 +386,14 @@ const Section = memo(function Section({
   segment: Segment;
   /** Being played. */
   current: boolean;
+  /** The people who speak. */
+  names: string[];
+  /** Someone else spoke before. */
+  starts: boolean;
+  /** The last section before someone else speaks. */
+  until: number;
+  onSpeaker?: (first: number, last: number, speaker: number | null) => void;
+  onRename: (speaker: number) => void;
   /** Resolves to false when the change could not be saved. */
   onEdit?: (index: number, text: string) => Promise<boolean>;
   onPlay?: (ms: number) => void;
@@ -254,6 +405,8 @@ const Section = memo(function Section({
   const returnFocus = useRef(false);
   const saving = useRef(false);
   const editing = draft !== undefined;
+  const { speaker } = segment;
+  const name = speaker === undefined ? undefined : names[speaker];
 
   useEffect(() => {
     if (editing || !returnFocus.current) return;
@@ -283,16 +436,49 @@ const Section = memo(function Section({
       aria-current={current || undefined}
       className={cn(
         // The margin keeps it clear of the player.
-        "grid scroll-my-20 grid-cols-[4.25rem_minmax(0,1fr)] gap-1 rounded-md [contain-intrinsic-size:auto_2.25rem] [content-visibility:auto]",
+        "group/row grid scroll-my-20 grid-cols-[4.25rem_minmax(0,1fr)_auto] gap-x-1 rounded-md [contain-intrinsic-size:auto_2.25rem] [content-visibility:auto]",
         current && "bg-[var(--accent-soft)] forced-colors:outline",
+        starts && name && index > 0 && "mt-3",
       )}
     >
+      {starts && name !== undefined && speaker !== undefined && (
+        <div className="col-start-2 -mb-1">
+          {onSpeaker ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`${name}, change speaker`}
+                  className="group flex max-w-full items-center gap-1 rounded-md px-2 py-1 text-[13px] font-semibold hover:bg-hover focus-visible:-outline-offset-2"
+                >
+                  <span className="truncate">{name}</span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-subtle opacity-60 group-hover:opacity-100"
+                  />
+                </button>
+              </DropdownMenuTrigger>
+              <SpeakerMenu
+                names={names}
+                speaker={speaker}
+                title="Who says this part?"
+                onChoose={(who) => onSpeaker(index, until, who)}
+                onRename={() => onRename(speaker)}
+              />
+            </DropdownMenu>
+          ) : (
+            <p className="truncate px-2 py-1 text-[13px] font-semibold">
+              {name}
+            </p>
+          )}
+        </div>
+      )}
       {onPlay ? (
         <button
           type="button"
           aria-label={`Play from ${clock(segment.startMs)}`}
           onClick={() => onPlay(segment.startMs)}
-          className="group tabular flex items-center gap-1 self-start rounded-md px-1.5 py-1.5 text-[12px] leading-[21px] text-subtle hover:bg-hover hover:text-fg focus-visible:-outline-offset-2"
+          className="group tabular col-start-1 flex items-center gap-1 self-start rounded-md px-1.5 py-1.5 text-[12px] leading-[21px] text-subtle hover:bg-hover hover:text-fg focus-visible:-outline-offset-2"
         >
           <Play
             aria-hidden="true"
@@ -301,7 +487,7 @@ const Section = memo(function Section({
           {clock(segment.startMs)}
         </button>
       ) : (
-        <span className="tabular px-1.5 py-1.5 text-[12px] leading-[21px] text-subtle">
+        <span className="tabular col-start-1 px-1.5 py-1.5 text-[12px] leading-[21px] text-subtle">
           {clock(segment.startMs)}
         </span>
       )}
@@ -338,6 +524,29 @@ const Section = memo(function Section({
       ) : (
         <p className="px-2 py-1.5 text-[14px] leading-[21px]">{text}</p>
       )}
+      {/* One section alone, where the part has several. */}
+      {name !== undefined &&
+        speaker !== undefined &&
+        onSpeaker &&
+        !(starts && until === index) && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                aria-label={`Change speaker at ${clock(segment.startMs)}`}
+                className="mt-1 grid size-6.5 place-items-center self-start rounded-md text-subtle group-hover/row:opacity-100 hover:bg-hover hover:text-fg focus-visible:opacity-100 focus-visible:-outline-offset-2 data-[state=open]:opacity-100 pointer-fine:opacity-0"
+              >
+                <UserRound aria-hidden="true" className="size-3.5" />
+              </button>
+            </DropdownMenuTrigger>
+            <SpeakerMenu
+              names={names}
+              speaker={speaker}
+              title="Who says this sentence?"
+              onChoose={(who) => onSpeaker(index, index, who)}
+            />
+          </DropdownMenu>
+        )}
     </li>
   );
 });

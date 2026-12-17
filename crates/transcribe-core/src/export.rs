@@ -28,29 +28,40 @@ const CUE_LINES: usize = 2;
 /// A longer pause starts a new paragraph in plain text.
 const PARAGRAPH_GAP_MS: u64 = 2000;
 
-pub fn export(segments: &[Segment], format: Format) -> String {
+/// `speakers` are the names that the segments refer to.
+pub fn export(segments: &[Segment], speakers: &[String], format: Format) -> String {
     match format {
-        Format::Txt => text(segments),
-        Format::Srt => srt(segments),
-        Format::Vtt => vtt(segments),
+        Format::Txt => text(segments, speakers),
+        Format::Srt => srt(segments, speakers),
+        Format::Vtt => vtt(segments, speakers),
     }
 }
 
-fn text(segments: &[Segment]) -> String {
+fn name<'a>(segment: &Segment, speakers: &'a [String]) -> Option<&'a str> {
+    speakers.get(segment.speaker?).map(String::as_str)
+}
+
+fn text(segments: &[Segment], speakers: &[String]) -> String {
     let mut out = String::new();
-    let mut previous_end = None;
+    let mut previous: Option<&Segment> = None;
     for s in segments.iter().filter(|s| !s.text.trim().is_empty()) {
         // Segments bring their own leading space in languages that use one.
-        match previous_end {
-            None => out.push_str(s.text.trim_start()),
-            Some(end) if s.start_ms.saturating_sub(end) >= PARAGRAPH_GAP_MS => {
-                out.truncate(out.trim_end().len());
+        let changed = previous.is_none_or(|p| p.speaker != s.speaker);
+        let paused =
+            previous.is_some_and(|p| s.start_ms.saturating_sub(p.end_ms) >= PARAGRAPH_GAP_MS);
+        if changed || paused {
+            out.truncate(out.trim_end().len());
+            if !out.is_empty() {
                 out.push_str("\n\n");
-                out.push_str(s.text.trim_start());
             }
-            Some(_) => out.push_str(&s.text),
+            if let Some(name) = name(s, speakers).filter(|_| changed) {
+                let _ = write!(out, "{name}: ");
+            }
+            out.push_str(s.text.trim_start());
+        } else {
+            out.push_str(&s.text);
         }
-        previous_end = Some(s.end_ms);
+        previous = Some(s);
     }
     out.truncate(out.trim_end().len());
     if !out.is_empty() {
@@ -59,9 +70,19 @@ fn text(segments: &[Segment]) -> String {
     out
 }
 
-fn srt(segments: &[Segment]) -> String {
+fn srt(segments: &[Segment], speakers: &[String]) -> String {
     let mut out = String::new();
-    for (i, cue) in segments.iter().flat_map(split_cue).enumerate() {
+    let mut previous = None;
+    let cues = segments.iter().flat_map(|s| {
+        let mut s = s.clone();
+        // The format has no place for names, so they are part of the text.
+        if let Some(name) = name(&s, speakers).filter(|_| previous != s.speaker) {
+            s.text = format!("{name}: {}", s.text.trim_start());
+        }
+        previous = s.speaker;
+        split_cue(&s)
+    });
+    for (i, cue) in cues.enumerate() {
         let (start, end) = (time(cue.start_ms, ','), time(cue.end_ms, ','));
         // Players would read an arrow in the text as a new time line.
         let text = cue.text.replace("-->", "->");
@@ -70,15 +91,19 @@ fn srt(segments: &[Segment]) -> String {
     out
 }
 
-fn vtt(segments: &[Segment]) -> String {
+fn vtt(segments: &[Segment], speakers: &[String]) -> String {
+    let safe = |text: &str| {
+        text.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+    };
     let mut out = String::from("WEBVTT\n\n");
     for cue in segments.iter().flat_map(split_cue) {
         let (start, end) = (time(cue.start_ms, '.'), time(cue.end_ms, '.'));
-        let text = cue
-            .text
-            .replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;");
+        let text = match name(&cue, speakers) {
+            Some(name) => format!("<v {}>{}", safe(name), safe(&cue.text)),
+            None => safe(&cue.text),
+        };
         let _ = write!(out, "{start} --> {end}\n{text}\n\n");
     }
     out
@@ -106,6 +131,7 @@ fn split_cue(segment: &Segment) -> Vec<Segment> {
                 start_ms: at(start),
                 end_ms: at(done),
                 text: cue.join("\n"),
+                speaker: segment.speaker,
             }
         })
         .collect()
@@ -148,7 +174,42 @@ mod tests {
             start_ms,
             end_ms,
             text: text.into(),
+            speaker: None,
         }
+    }
+
+    fn export(segments: &[Segment], format: Format) -> String {
+        super::export(segments, &[], format)
+    }
+
+    #[test]
+    fn names_stand_where_the_speaker_changes() {
+        let mut segments = [
+            segment(0, 1000, " Hello."),
+            segment(1000, 2000, " How are you?"),
+            segment(2000, 3000, " Fine."),
+            segment(8000, 9000, " And you?"),
+        ];
+        for (segment, speaker) in segments.iter_mut().zip([0, 0, 1, 1]) {
+            segment.speaker = Some(speaker);
+        }
+        let export = |format| {
+            let names = ["Anna".to_owned(), "B <3".to_owned()];
+            super::export(&segments, &names, format)
+        };
+        assert_eq!(
+            export(Format::Txt),
+            "Anna: Hello. How are you?\n\nB <3: Fine.\n\nAnd you?\n"
+        );
+        let srt = export(Format::Srt);
+        let texts: Vec<_> = srt.lines().skip(2).step_by(4).collect();
+        assert_eq!(
+            texts,
+            ["Anna: Hello.", "How are you?", "B <3: Fine.", "And you?"]
+        );
+        let vtt = export(Format::Vtt);
+        assert!(vtt.contains("\n<v Anna>How are you?\n"));
+        assert!(vtt.contains("\n<v B &lt;3>Fine.\n"));
     }
 
     #[test]

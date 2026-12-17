@@ -66,7 +66,7 @@ test("loads without errors or outside requests", async () => {
   page.on("request", (r) => hosts.add(new URL(r.url()).hostname));
   await page.reload();
   await goSettings(page);
-  await expect(page.getByText("Version 0.1.0")).toBeVisible();
+  await expect(page.getByText("Version 1.0.0")).toBeVisible();
   expect(problems).toEqual([]);
   expect([...hosts].sort()).toEqual(["ipc.localhost", "tauri.localhost"]);
 });

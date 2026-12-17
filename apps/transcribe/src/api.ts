@@ -12,6 +12,8 @@ export interface AppInfo {
 }
 
 export type Tier = "fast" | "balanced" | "accurate";
+/** What can be downloaded. "speakers" tells speakers apart. */
+export type Item = Tier | "speakers";
 
 /** How new files are transcribed. */
 export interface Options {
@@ -87,6 +89,12 @@ export interface Job {
   message: string | null;
   /** The app knows where the sound is, though it may have been moved. */
   sound: boolean;
+  /** Names. Segments refer to them by their place. Empty without labels. */
+  speakers: string[];
+  /** Speakers are being told apart, or will be once another file is done. */
+  labelling: { running: boolean; positionMs: number } | null;
+  /** Why speakers could not be told apart. */
+  speakersMessage: string | null;
 }
 
 /** A row whose name or text contains what was searched for. */
@@ -106,6 +114,8 @@ export interface Segment {
   startMs: number;
   endMs: number;
   text: string;
+  /** The place in `Job.speakers`. */
+  speaker?: number;
 }
 
 export interface RecordingStatus {
@@ -155,9 +165,10 @@ export interface Model {
 
 export interface Models {
   models: Model[];
+  speakers: { bytes: number; installed: boolean; partialBytes: number };
   freeBytes: number | null;
-  download: { tier: Tier; receivedBytes: number; cancelling: boolean } | null;
-  failure: { tier: Tier; message: string } | null;
+  download: { item: Item; receivedBytes: number; cancelling: boolean } | null;
+  failure: { item: Item; message: string } | null;
 }
 
 export const getSettings = () => invoke<Settings>("get_settings");
@@ -173,11 +184,11 @@ export const openDocument = (document: "privacy" | "licences") =>
 export const getHardware = () => invoke<Hardware>("get_hardware");
 export const getModels = () => invoke<Models>("get_models");
 /** Starts in the background. Follow it with `getModels`. */
-export const downloadModel = (tier: Tier) =>
-  invoke<Models>("download_model", { tier });
+export const downloadModel = (item: Item) =>
+  invoke<Models>("download_model", { item });
 export const cancelDownload = () => invoke<Models>("cancel_download");
-export const deleteModel = (tier: Tier) =>
-  invoke<Models>("delete_model", { tier });
+export const deleteModel = (item: Item) =>
+  invoke<Models>("delete_model", { item });
 
 export const setOptions = ({ tier, language, gpu }: Options) =>
   invoke<Settings>("set_options", { tier, language, gpu });
@@ -216,6 +227,21 @@ export const getTranscript = (id: number) =>
   invoke<Segment[]>("get_transcript", { id });
 export const editSegment = (id: number, index: number, text: string) =>
   invoke<void>("edit_segment", { id, index, text });
+/** Starts in the background. Follow it with `getJobs`, end it with
+ * `cancelJob`. `people` is how many speak, if known. */
+export const labelSpeakers = (id: number, people: number | null) =>
+  invoke<Jobs>("label_speakers", { id, people });
+export const renameSpeaker = (id: number, speaker: number, name: string) =>
+  invoke<Jobs>("rename_speaker", { id, speaker, name });
+/** Who said the sections from `first` to `last`. `null` is someone new. */
+export const setSpeaker = (
+  id: number,
+  first: number,
+  last: number,
+  speaker: number | null,
+) => invoke<Jobs>("set_speaker", { id, first, last, speaker });
+export const clearSpeakers = (id: number) =>
+  invoke<Jobs>("clear_speakers", { id });
 export const getTranscriptText = (id: number) =>
   invoke<string>("transcript_text", { id });
 /** Asks where to save. Resolves to false when the dialog is closed. */

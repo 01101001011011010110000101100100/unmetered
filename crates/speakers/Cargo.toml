@@ -1,0 +1,20 @@
+[package]
+name = "unmetered-speakers"
+description = "Finds out who speaks when in a recording, on this PC"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+# Not inherited from the workspace: the speech engine, which is outside it,
+# uses this package too.
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+unwrap_used = "deny"
+
+[dependencies]
+# Fast matrix multiplication, pure Rust.
+matrixmultiply = "0.3"
+
+[[example]]
+name = "speakers"

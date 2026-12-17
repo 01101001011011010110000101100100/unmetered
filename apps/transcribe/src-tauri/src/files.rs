@@ -186,10 +186,56 @@ pub fn edit_segment(
     state.jobs.edit(id, index, &text)
 }
 
+/// Finds out who speaks when, in the background. `people` is how many, if known.
+#[tauri::command(async)]
+pub fn label_speakers(
+    state: State<'_, AppState>,
+    id: u64,
+    people: Option<u8>,
+) -> Result<JobList, String> {
+    state.jobs.label_speakers(id, people)?;
+    Ok(list(&state))
+}
+
+#[tauri::command(async)]
+pub fn rename_speaker(
+    state: State<'_, AppState>,
+    id: u64,
+    speaker: usize,
+    name: String,
+) -> Result<JobList, String> {
+    state.jobs.rename_speaker(id, speaker, &name)?;
+    Ok(list(&state))
+}
+
+/// Who said the sections from `first` to `last`. Without `speaker`, someone new.
+#[tauri::command(async)]
+pub fn set_speaker(
+    state: State<'_, AppState>,
+    id: u64,
+    first: usize,
+    last: usize,
+    speaker: Option<usize>,
+) -> Result<JobList, String> {
+    state.jobs.set_speaker(id, first, last, speaker)?;
+    Ok(list(&state))
+}
+
+#[tauri::command(async)]
+pub fn clear_speakers(state: State<'_, AppState>, id: u64) -> Result<JobList, String> {
+    state.jobs.clear_speakers(id)?;
+    Ok(list(&state))
+}
+
 /// Plain text for the clipboard.
 #[tauri::command(async)]
 pub fn transcript_text(state: State<'_, AppState>, id: u64) -> Result<String, String> {
-    Ok(export(&state.jobs.segments(id)?, Format::Txt))
+    write_out(&state, id, Format::Txt)
+}
+
+fn write_out(state: &AppState, id: u64, format: Format) -> Result<String, String> {
+    let (segments, speakers) = state.jobs.transcript(id)?;
+    Ok(export(&segments, &speakers, format))
 }
 
 /// Asks where to save. Returns false when the dialog is closed.
@@ -200,7 +246,7 @@ pub fn export_transcript(
     id: u64,
     format: Format,
 ) -> Result<bool, String> {
-    let content = export(&state.jobs.segments(id)?, format);
+    let content = write_out(&state, id, format)?;
     let extension = format.extension();
     let name = format!("{}.{extension}", state.jobs.title(id)?);
     save_as(&window, &name, extension, |path| {
