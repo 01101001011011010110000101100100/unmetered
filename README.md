@@ -32,7 +32,7 @@ No accounts · no uploads · no daily limits · no tracking.
 | **For** | Work that needs your whole PC | Work inside your browser |
 | **Products** | [Transcribe](apps/transcribe/README.md) | [Tables](apps/tables/README.md) · [Inspect](apps/inspect/README.md) · [PDF](apps/pdf/README.md) · [Focus](apps/focus/README.md) |
 | **Runs on** | Windows | Chrome 121 or newer |
-| **Status** | Version 1.0.0 | Version 1.0.1, **coming soon to the Chrome Web Store** |
+| **Status** | Version 1.0.0 | Version 1.0.1. **[Tables](https://chromewebstore.google.com/detail/unmetered-tables/hibiibjlcojoljdflegfkncbcagioaco) and [Inspect](https://chromewebstore.google.com/detail/unmetered-inspect/aodefeheoeleggiglialkpappjdlpmne) are on the Chrome Web Store**, PDF and Focus are coming soon |
 
 ## Desktop apps
 
@@ -60,8 +60,9 @@ No accounts · no uploads · no daily limits · no tracking.
 
 ## Chrome extensions
 
-**Coming soon to the Chrome Web Store.** You can already install them by hand,
-as described [below](#install-an-extension).
+**Tables and Inspect are on the Chrome Web Store.** PDF and Focus are coming
+soon. You can download all four from GitHub and install them by hand, as
+described [below](#install-an-extension).
 
 <table>
   <tr>
@@ -70,6 +71,7 @@ as described [below](#install-an-extension).
       <h3>Unmetered Tables</h3>
       <p>Finds tables on the page you're viewing and lets you clean them up: sort, filter, dedupe, find and replace, undo. Captures tables that span several pages and exports CSV, TSV, Excel, JSON or Markdown.</p>
       <p><sub><b>Permissions</b> <code>activeTab</code> <code>scripting</code> <code>storage</code></sub><br />
+      <a href="https://chromewebstore.google.com/detail/unmetered-tables/hibiibjlcojoljdflegfkncbcagioaco"><b>Add to Chrome</b></a> · <a href="https://github.com/01101001011011010110000101100100/unmetered/releases/download/v1.0.1/unmeteredtables-1.0.1-chrome.zip">Download from GitHub</a> ·
       <a href="apps/tables/README.md">Read more →</a></p>
     </td>
     <td width="50%" valign="top">
@@ -77,6 +79,7 @@ as described [below](#install-an-extension).
       <h3>Unmetered Inspect</h3>
       <p>Inspects any page's design: box model, matched CSS, copy as CSS/Tailwind/React, full color palette and typography with exports, asset downloads and ZIP, and a WCAG contrast audit. Opens with <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>.</p>
       <p><sub><b>Permissions</b> <code>activeTab</code> <code>scripting</code> <code>storage</code> <code>downloads</code></sub><br />
+      <a href="https://chromewebstore.google.com/detail/unmetered-inspect/aodefeheoeleggiglialkpappjdlpmne"><b>Add to Chrome</b></a> · <a href="https://github.com/01101001011011010110000101100100/unmetered/releases/download/v1.0.1/unmeteredinspect-1.0.1-chrome.zip">Download from GitHub</a> ·
       <a href="apps/inspect/README.md">Read more →</a></p>
     </td>
   </tr>
@@ -86,6 +89,7 @@ as described [below](#install-an-extension).
       <h3>Unmetered PDF</h3>
       <p>A full PDF toolkit in a browser tab: merge, organize, split, compress, images ↔ PDF, edit and sign, fill forms, watermark, page numbers, metadata, and a viewer with search.</p>
       <p><sub><b>Permissions</b> none</sub><br />
+      <a href="https://github.com/01101001011011010110000101100100/unmetered/releases/download/v1.0.1/unmeteredpdf-1.0.1-chrome.zip">Download from GitHub</a> ·
       <a href="apps/pdf/README.md">Read more →</a></p>
     </td>
     <td width="50%" valign="top">
@@ -93,17 +97,23 @@ as described [below](#install-an-extension).
       <h3>Unmetered Focus</h3>
       <p>Blocks distracting sites by domain, path or keyword with unlimited lists, named schedules, a Pomodoro timer, a calm blocked page, unblock friction, locks and an optional password, plus local stats. Toggle with <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>.</p>
       <p><sub><b>Permissions</b> <code>declarativeNetRequest</code> <code>webNavigation</code> <code>storage</code> <code>alarms</code> <code>notifications</code> <code>offscreen</code></sub><br />
+      <a href="https://github.com/01101001011011010110000101100100/unmetered/releases/download/v1.0.1/unmeteredfocus-1.0.1-chrome.zip">Download from GitHub</a> ·
       <a href="apps/focus/README.md">Read more →</a></p>
     </td>
   </tr>
 </table>
 
 > [!NOTE]
-> All four are at version **1.0.1**: feature-complete and tested
-> automatically, awaiting manual testing in Chrome before Chrome Web Store
-> submission. Until then, install them from a release zip or from source.
+> All four are at version **1.0.1**. PDF and Focus are not on the Chrome Web
+> Store yet: install them from a release zip or from source.
 
 ### Install an extension
+
+From the Chrome Web Store (updates itself):
+[Tables](https://chromewebstore.google.com/detail/unmetered-tables/hibiibjlcojoljdflegfkncbcagioaco) ·
+[Inspect](https://chromewebstore.google.com/detail/unmetered-inspect/aodefeheoeleggiglialkpappjdlpmne)
+
+From GitHub, for all four (does not update itself):
 
 1. Download the zip for the extension you want from the
    [latest release](https://github.com/01101001011011010110000101100100/unmetered/releases/latest)
