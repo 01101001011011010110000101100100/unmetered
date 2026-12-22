@@ -53,7 +53,8 @@ jobs:
       - run: pnpm --filter @unmetered/voice e2e:build
       - run: pnpm --filter @unmetered/voice e2e
       # The speech engines need the Vulkan SDK; CMake, Ninja and LLVM are there.
-      - run: choco install vulkan-sdk --yes --no-progress
+      # Pinned: with 1.4.370 the engine of Transcribe does not link.
+      - run: choco install vulkan-sdk --version 1.4.363.1 --yes --no-progress
       - run: cargo fmt --check --manifest-path crates/voice-engine/Cargo.toml
       - run: cargo fmt --check --manifest-path crates/transcribe-engine/Cargo.toml
       - run: pnpm --filter @unmetered/transcribe engine:build
