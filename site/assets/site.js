@@ -582,68 +582,6 @@
     timeline(demo, steps, 9000);
   })();
 
-  /* ---- Voice demo ---- */
-  (function () {
-    var demo = document.querySelector('[data-demo="voice"]');
-    if (!demo) return;
-    var text = demo.querySelector(".vo-text");
-    var full = text.textContent;
-    var wave = demo.querySelector(".vo-wave");
-    for (var i = 0; i < 46; i++) {
-      var bar = document.createElement("i");
-      // Words with short gaps: lively for Heart, soft and slow for Ryan.
-      var lively = Math.abs(Math.sin(i * 0.52) * Math.cos(i * 1.7 + 0.4));
-      var soft = Math.abs(Math.sin(i * 0.31 + 0.5) * Math.cos(i * 0.9));
-      bar.style.setProperty("--i", i);
-      bar.style.setProperty("--one", Math.round(16 + lively * 84) + "%");
-      bar.style.setProperty("--two", Math.round(10 + soft * 48) + "%");
-      wave.appendChild(bar);
-    }
-    function set(voice, classes) {
-      demo.dataset.voice = voice;
-      ["press", "talk", "made", "done"].forEach(function (c) {
-        demo.classList.toggle(c, classes.indexOf(c) >= 0);
-      });
-    }
-    if (reduce) {
-      set("ryan", ["made", "done"]);
-      return;
-    }
-    function at(time, voice, classes) {
-      return [
-        time,
-        function () {
-          set(voice, classes);
-        },
-      ];
-    }
-    var steps = [at(0, "heart", [])];
-    full.split("").forEach(function (_, n) {
-      steps.push([
-        300 + n * 38,
-        function () {
-          text.textContent = full.slice(0, n + 1);
-        },
-      ]);
-    });
-    steps.unshift([
-      0,
-      function () {
-        text.textContent = "";
-      },
-    ]);
-    steps.push(
-      at(2100, "heart", ["press"]),
-      at(2350, "heart", ["talk", "made"]),
-      at(5000, "heart", ["made"]),
-      at(5600, "ryan", []),
-      at(6900, "ryan", ["press"]),
-      at(7150, "ryan", ["talk", "made"]),
-      at(9800, "ryan", ["made", "done"]),
-    );
-    timeline(demo, steps, 12800);
-  })();
-
   /* ---- Typed code line ---- */
   (function () {
     var typed = document.getElementById("typed");

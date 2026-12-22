@@ -20,39 +20,6 @@
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://unmeteredlabs.com/" />
-    <meta property="og:site_name" content="Unmetered Labs" />
-    <meta
-      property="og:image"
-      content="https://unmeteredlabs.com/assets/social.png"
-    />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta
-      property="og:image:alt"
-      content="Unmetered Labs: Good software. No strings attached."
-    />
-    <meta name="twitter:card" content="summary_large_image" />
-    <script type="application/ld+json">
-      {
-        "@context": "https://schema.org",
-        "@graph": [
-          {
-            "@type": "WebSite",
-            "name": "Unmetered Labs",
-            "url": "https://unmeteredlabs.com/"
-          },
-          {
-            "@type": "Organization",
-            "name": "Unmetered Labs",
-            "url": "https://unmeteredlabs.com/",
-            "logo": "https://unmeteredlabs.com/assets/social.png",
-            "sameAs": [
-              "https://github.com/01101001011011010110000101100100/unmetered"
-            ]
-          }
-        ]
-      }
-    </script>
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml" />
     <link
       rel="preload"
@@ -134,7 +101,7 @@
         <div class="wrap">
           <div>
             <span class="pill fade-up" style="animation-delay: 0.05s">
-              <b>6</b> free apps and extensions
+              <b>5</b> free apps and extensions
               <span class="dot-live" aria-hidden="true"></span> open source
             </span>
             <h1>
@@ -151,7 +118,7 @@
             <div class="cta-row fade-up" style="animation-delay: 0.5s">
               <a class="btn btn-primary" href="#products">
                 See the products
-                <svg class="down"><use href="assets/icons.svg#i-down" /></svg>
+                <svg><use href="assets/icons.svg#i-arrow" /></svg>
               </a>
               <a class="btn btn-ghost" href="#mission">Why we build this</a>
             </div>
@@ -177,9 +144,6 @@
 
           <div class="meter-stage fade-up" style="animation-delay: 0.3s">
             <div class="orbit" aria-hidden="true">
-              <div class="sat">
-                <img src="assets/voice.webp" alt="" width="58" height="58" />
-              </div>
               <div class="sat">
                 <img
                   src="assets/transcribe.webp"
@@ -282,7 +246,7 @@
 
           <div class="stats">
             <div class="stat spot reveal" style="--d: 0s">
-              <div class="stat-num" data-count="6" data-from="0">6</div>
+              <div class="stat-num" data-count="5" data-from="0">5</div>
               <div class="stat-label">products, every feature included</div>
             </div>
             <div class="stat spot reveal" style="--d: 0.08s">
@@ -319,41 +283,7 @@
               <p>For Windows</p>
             </div>
             <div class="tiles wide">
-              <a class="tile-link" href="voice/" id="voice"
-                ><div class="tile-copy">
-                  <div class="tile-top">
-                    <img
-                      src="assets/voice.webp"
-                      alt=""
-                      width="52"
-                      height="52"
-                    />
-                    <div>
-                      <h4>Unmetered Voice</h4>
-                      <small>New Windows desktop app</small>
-                    </div>
-                  </div>
-                  <p>
-                    Turns text into speech on your PC. 38 ready-made voices, or
-                    clone one from a few seconds of sound. It reads whole books
-                    from PDF and EPUB files. The installer is only 15 MB, and it
-                    is made for AMD, NVIDIA and Intel graphics. You can also use
-                    it without a graphics card.
-                  </p>
-                  <span class="more"
-                    >See Voice
-                    <svg aria-hidden="true">
-                      <use href="assets/icons.svg#i-arrow" /></svg
-                  ></span>
-                </div>
-                <img
-                  class="shot"
-                  src="assets/voice-app.webp"
-                  alt="The Voice window with a text, the chosen voice and finished speeches"
-                  width="960"
-                  height="680"
-                  loading="lazy" /></a
-              ><a class="tile-link" href="transcribe/" id="transcribe">
+              <a class="tile-link" href="transcribe/" id="transcribe">
                 <div class="tile-copy">
                   <div class="tile-top">
                     <img
@@ -389,23 +319,6 @@
                   loading="lazy"
                 />
               </a>
-            </div>
-            <div class="rust-strip spot reveal">
-              <svg class="cog" aria-hidden="true">
-                <use href="assets/icons.svg?2#i-gear" />
-              </svg>
-              <div>
-                <h4>Built with <b>Rust</b></h4>
-                <p>
-                  Both desktop apps have a Rust core, with proven C++ speech
-                  engines underneath. They use the web view Windows already has
-                  instead of packing a whole browser. That is how the installers
-                  stay at 9 and 15 MB.
-                </p>
-              </div>
-              <code aria-hidden="true"
-                ><span>$</span> cargo build --release</code
-              >
             </div>
           </div>
 
@@ -574,8 +487,8 @@
               <h3>Open source, no remote code</h3>
               <p>
                 All the code comes with the product, and you can read it.
-                Nothing is fetched later to change what it does. The desktop
-                apps' models are data, not code.
+                Nothing is fetched later to change what it does. Transcribe's
+                speech models are data, not code.
               </p>
               <div class="viz" aria-hidden="true" style="height: auto">
                 <div class="code-line">
@@ -652,22 +565,6 @@
               </div>
               <div class="no" role="cell">
                 <svg><use href="assets/icons.svg#i-x" /></svg>Monthly minutes,
-                uploads
-              </div>
-              <div class="yes" role="cell">
-                <svg><use href="assets/icons.svg#i-check" /></svg>No minute
-                limit, on-device
-              </div>
-            </div>
-            <div class="crow" role="row">
-              <div class="tool" role="cell">
-                <img src="assets/voice.webp" alt="" />
-                <div>
-                  Turn long texts into speech<small>Unmetered Voice</small>
-                </div>
-              </div>
-              <div class="no" role="cell">
-                <svg><use href="assets/icons.svg#i-x" /></svg>Monthly credits,
                 uploads
               </div>
               <div class="yes" role="cell">
@@ -820,10 +717,7 @@
             </p>
           </div>
           <nav class="foot-cols" aria-label="Footer">
-            <div>
-              <b>Desktop apps</b><a href="transcribe/">Transcribe</a
-              ><a href="voice/">Voice</a>
-            </div>
+            <div><b>Desktop apps</b><a href="transcribe/">Transcribe</a></div>
             <div>
               <b>Chrome extensions</b><a href="tables/">Tables</a
               ><a href="inspect/">Inspect</a><a href="pdf/">PDF</a
