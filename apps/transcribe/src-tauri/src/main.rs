@@ -16,7 +16,8 @@ use std::{
     sync::{Arc, Mutex, OnceLock, mpsc},
 };
 use tauri::{
-    App, AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse,
+    App, AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder,
+    webview::NewWindowResponse,
 };
 use unmetered_desktop_core::{
     alert,
@@ -173,9 +174,6 @@ fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
         .title("Unmetered Transcribe")
         .inner_size(960.0, 680.0)
         .min_inner_size(480.0, 420.0)
-        .center()
-        // Small or enlarged screens: the title bar must stay reachable.
-        .prevent_overflow()
         // The native theme also drives prefers-color-scheme, so the first
         // paint already has the right colors.
         .theme(theme.native())
@@ -184,36 +182,63 @@ fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
             open_support_link(url.as_str());
             NewWindowResponse::Deny
         });
-    allow_test_debugging(window).build()?;
+    let window = allow_test_debugging(window);
+    if test_port().is_some() {
+        let window = window
+            .visible(false)
+            .focused(false)
+            .focusable(false)
+            .skip_taskbar(true)
+            .build()?;
+        // Windows ignores such a place while it creates the window.
+        window.set_position(OUT_OF_SIGHT)?;
+        window.show()?;
+    } else {
+        // Small or enlarged screens: the title bar must stay reachable.
+        window.center().prevent_overflow().build()?;
+    }
     dictation::setup(app, pressed)?;
     Ok(())
 }
 
-/// Lets the end-to-end tests attach to the window. Changes nothing in release
-/// builds. Windows that share a profile must all be given the same arguments.
+/// The port where the end-to-end tests attach. Never set in release builds.
+fn test_port() -> Option<u16> {
+    if !cfg!(debug_assertions) {
+        return None;
+    }
+    std::env::var("UNMETERED_TEST_DEBUG_PORT")
+        .ok()?
+        .parse()
+        .ok()
+}
+
+/// Where the tests put windows, so that the PC can be used while they run.
+const OUT_OF_SIGHT: PhysicalPosition<i32> = PhysicalPosition::new(-20_000, -20_000);
+
+/// Lets the end-to-end tests attach to the window, silently. Changes nothing in
+/// release builds. Windows that share a profile must all be given the same
+/// arguments.
 fn allow_test_debugging<'a, M: Manager<tauri::Wry>>(
     window: WebviewWindowBuilder<'a, tauri::Wry, M>,
 ) -> WebviewWindowBuilder<'a, tauri::Wry, M> {
-    if !cfg!(debug_assertions) {
+    let Some(port) = test_port() else {
         return window;
-    }
-    let port = std::env::var("UNMETERED_TEST_DEBUG_PORT")
-        .ok()
-        .and_then(|p| p.parse::<u16>().ok());
-    match port {
-        // Setting arguments replaces the defaults, so repeat them.
-        Some(port) => window.additional_browser_args(&format!(
-            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
-        )),
-        None => window,
-    }
+    };
+    // Setting arguments replaces the defaults, so repeat them. Windows that
+    // nobody sees would otherwise stop drawing.
+    window.additional_browser_args(&format!(
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
+         --mute-audio --remote-debugging-port={port}"
+    ))
 }
 
 fn show_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.unminimize();
         let _ = window.show();
-        let _ = window.set_focus();
+        if test_port().is_none() {
+            let _ = window.set_focus();
+        }
     }
 }
 

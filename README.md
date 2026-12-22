@@ -30,11 +30,27 @@ No accounts · no uploads · no daily limits · no tracking.
 |     | Desktop apps | Chrome extensions |
 | --- | --- | --- |
 | **For** | Work that needs your whole PC | Work inside your browser |
-| **Products** | [Transcribe](apps/transcribe/README.md) | [Tables](apps/tables/README.md) · [Inspect](apps/inspect/README.md) · [PDF](apps/pdf/README.md) · [Focus](apps/focus/README.md) |
+| **Products** | [Voice](apps/voice/README.md) · [Transcribe](apps/transcribe/README.md) | [Tables](apps/tables/README.md) · [Inspect](apps/inspect/README.md) · [PDF](apps/pdf/README.md) · [Focus](apps/focus/README.md) |
 | **Runs on** | Windows | Chrome 121 or newer |
 | **Status** | Version 1.0.0 | Version 1.0.1. **[Tables](https://chromewebstore.google.com/detail/unmetered-tables/hibiibjlcojoljdflegfkncbcagioaco) and [Inspect](https://chromewebstore.google.com/detail/unmetered-inspect/aodefeheoeleggiglialkpappjdlpmne) are on the Chrome Web Store**, PDF and Focus are coming soon |
 
 ## Desktop apps
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="apps/voice/src-tauri/icons/icon.png" width="72" height="72" align="left" alt="" />
+      <h3>Unmetered Voice</h3>
+      <p>Turns text into speech on your PC, offline. Choose from 38 voices, clone one from a few seconds of sound, or describe a new one. Open TXT, PDF and EPUB files to listen to whole books, then save as WAV or MP3.</p>
+      <p>The installer is only 15 MB. The small model runs on any PC. Larger ones use your graphics card through Vulkan, made for AMD, NVIDIA and Intel (tested on AMD so far).</p>
+      <p><sub><b>Internet</b> only to download a model, when you ask for it</sub><br />
+      <a href="apps/voice/README.md">Read more →</a></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="apps/voice/assets/screenshot.png" alt="The Voice window with a text, the chosen voice and finished speeches" />
+    </td>
+  </tr>
+</table>
 
 <table>
   <tr>
@@ -53,9 +69,10 @@ No accounts · no uploads · no daily limits · no tracking.
 </table>
 
 > [!NOTE]
-> Get the installer from the
-> [Transcribe 1.0.0 release](https://github.com/01101001011011010110000101100100/unmetered/releases/tag/transcribe-v1.0.0).
-> It is not signed yet, so Windows may warn about an unknown publisher: choose
+> Get the installers from the
+> [Voice 1.0.0 release](https://github.com/01101001011011010110000101100100/unmetered/releases/tag/voice-v1.0.0)
+> and the [Transcribe 1.0.0 release](https://github.com/01101001011011010110000101100100/unmetered/releases/tag/transcribe-v1.0.0).
+> They are not signed yet, so Windows may warn about an unknown publisher: choose
 > **More info**, then **Run anyway**.
 
 ## Chrome extensions
@@ -129,25 +146,26 @@ Chrome 121 or newer is required.
 | | |
 | --- | --- |
 | 🖥️ **On-device** | Your data is processed on your computer. No backend, no account, no analytics, ads or affiliate code. |
-| 🎙️ **Nothing overheard** | Transcribe uses the microphone only while you record or dictate, and shows it. Audio and text never leave the PC. |
+| 🎙️ **Nothing overheard** | Transcribe uses the microphone only while you record or dictate, Voice only while you record a voice sample, and both show it. Audio and text never leave the PC. |
 | 👆 **Only when asked** | Tables and Inspect read a page **only after you click** their toolbar button (`activeTab`). Neither has blanket access to all websites. |
 | 🔒 **No permissions** | PDF requests no permissions at all, and its page blocks every network request. |
 | 🚫 **Built-in blocking** | Focus blocks sites with Chrome's own rule engine (`declarativeNetRequest`) and uses `webNavigation` only to show its blocked page. No host access, no page content, no network requests; lists, schedules and stats never leave the device. |
-| 📦 **All code bundled** | No CDN scripts, no `eval`, no code downloaded later. Speech models are data, and checked before use. |
+| 📦 **All code bundled** | No CDN scripts, no `eval`, no code downloaded later. Speech and voice models are data, and checked before use. |
 
-Privacy policies: [Transcribe](apps/transcribe/release/PRIVACY.txt) ·
+Privacy policies: [Voice](apps/voice/release/PRIVACY.txt) ·
+[Transcribe](apps/transcribe/release/PRIVACY.txt) ·
 [Tables](apps/tables/release/PRIVACY.md) ·
 [Inspect](apps/inspect/release/PRIVACY.md) ·
 [PDF](apps/pdf/release/PRIVACY.md) · [Focus](apps/focus/release/PRIVACY.md).
 The same policies are published as web pages in [`site/privacy/`](site/privacy/)
 (`https://unmeteredlabs.com/privacy/tables.html`, `inspect.html`, `pdf.html`, `focus.html`,
-`transcribe.html`); use those URLs as the privacy policy link in each Chrome Web
+`transcribe.html`, `voice.html`); use those URLs as the privacy policy link in each Chrome Web
 Store listing. Keep the text and HTML versions in step when either changes.
 
 ## Build from source
 
-This builds the extensions. For Transcribe, which also needs Rust, see
-[its README](apps/transcribe/README.md#develop).
+This builds the extensions. For the desktop apps, which also need Rust, see the READMEs of
+[Transcribe](apps/transcribe/README.md#develop) and [Voice](apps/voice/README.md#develop).
 
 You need [Node.js 24.20.0](https://nodejs.org/) and
 [pnpm 11.25.0](https://pnpm.io/installation) (`corepack enable` sets up the
@@ -202,6 +220,7 @@ tool only, not part of any bundle.
 
 ```
 apps/
+  voice/      Unmetered Voice desktop app (Tauri)
   transcribe/ Unmetered Transcribe desktop app (Tauri; src-tauri/ is the Rust part)
   tables/     Unmetered Tables extension
   inspect/    Unmetered Inspect extension
@@ -212,7 +231,7 @@ apps/
     tests/         Vitest tests (fixtures are generated, never real user data)
     e2e/           Playwright tests that load the production build
     release/       Privacy policy and third-party licenses
-crates/            Rust code of the desktop apps, including the speech engine
+crates/            Rust code of the desktop apps, including the speech engines
 packages/
   ui/              Shared React components and theme helpers
   design-tokens/   Shared colors, spacing and type tokens
@@ -268,10 +287,10 @@ Pushing a `v*` tag runs `.github/workflows/release.yml`: checks, builds, zips
 every extension and attaches the zips plus `SHA256SUMS.txt` to a GitHub
 release.
 
-Pushing a `transcribe-v*` tag runs `.github/workflows/release-transcribe.yml`: the
-Windows checks and build, then a release with the installer, its checksum and
-`apps/transcribe/release/RELEASE_NOTES.md`. The tag must match the version in
-`apps/transcribe/package.json` and `src-tauri/Cargo.toml`. The release is not marked
+Pushing a `transcribe-v*` or `voice-v*` tag runs `.github/workflows/release-transcribe.yml`
+or `release-voice.yml`: the Windows checks and build, then a release with the installer,
+its checksum and the app's `release/RELEASE_NOTES.md`. The tag must match the version in
+the app's `package.json` and `src-tauri/Cargo.toml`. The release is not marked
 as the latest one, because the extension pages link to that.
 
 </details>

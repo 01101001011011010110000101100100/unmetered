@@ -16,10 +16,10 @@ apps/inspect/e2e/.results/**
 spikes/**/target/**
 spikes/**/.results/**
 target/**
-apps/speak/dist/**
+apps/voice/dist/**
 apps/transcribe/dist/**
-apps/speak/src-tauri/gen/**
+apps/voice/src-tauri/gen/**
 apps/transcribe/src-tauri/gen/**
-apps/speak/e2e/.results/**
+apps/voice/e2e/.results/**
 apps/transcribe/e2e/.results/**
 spikes/**/gen/**

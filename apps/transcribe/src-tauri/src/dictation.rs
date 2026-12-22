@@ -2,8 +2,8 @@
 //! and the tray icon. All three exist only while the user has it turned on.
 
 use crate::{
-    AppState, allow_test_debugging, commands::save, files::options, recording, settings::Settings,
-    show_main,
+    AppState, OUT_OF_SIGHT, allow_test_debugging, commands::save, files::options, recording,
+    settings::Settings, show_main, test_port,
 };
 use serde::Serialize;
 use std::{
@@ -338,7 +338,11 @@ impl Overlay {
         let y = bottom - height - MARGIN * scale;
         window.set_position(PhysicalPosition::new(x, y))?;
         // Screens can have different scales, so the size comes second.
-        window.set_size(PhysicalSize::new(width, height))
+        window.set_size(PhysicalSize::new(width, height))?;
+        if test_port().is_some() {
+            window.set_position(OUT_OF_SIGHT)?;
+        }
+        Ok(())
     }
 }
 

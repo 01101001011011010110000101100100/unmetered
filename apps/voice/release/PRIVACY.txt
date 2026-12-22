@@ -1,0 +1,68 @@
+Unmetered Voice - Privacy policy
+Last updated 22 December 2026, applies to version 1.0.0
+
+Unmetered Voice turns text into speech on your PC. Your texts, your voice
+samples and the sound made from them never leave it. There is no account, no
+tracking and no advertising.
+
+
+WHAT THE APP USES
+
+- The text you type, paste or open, to speak it. TXT, PDF and EPUB files are
+  read on your PC, and only the text you choose is kept.
+- The microphone, only after you press Record for a new voice and for at most
+  half a minute. The app shows when it is on.
+- A sound file you choose for a new voice. The app keeps only a short sample.
+- Your processor, memory and graphics card, to make the sound and to tell you
+  which models suit your PC.
+
+
+WHAT USES THE INTERNET
+
+- Downloading a voice model, only when you press Download or Resume. It comes
+  from huggingface.co. That site sees your IP address, as with any download, but
+  nothing about you, your texts or your voices.
+- Support links open your browser, only when you click them.
+- The installer gets Microsoft WebView2 from Microsoft if your PC does not have
+  it. WebView2 is the part of Windows that draws the app's window. Microsoft
+  updates it, and it may send Microsoft diagnostic data according to your Windows
+  settings. Unmetered Labs gets none of it.
+
+Everything else works offline. The app does not look for updates by itself.
+
+
+WHAT IS STORED ON YOUR PC
+
+- Each text you had spoken, with its sound, also when you stopped it: until you delete it in the app.
+- A short sample of each ready-made voice you listened to.
+- Each voice you made: its name, a sample of up to 20 seconds, and the words said
+  in it or your description. They stay until you delete the voice in the app.
+  Samples you do not save are deleted when you close the window for a new voice,
+  or at the latest when the app starts again.
+- Downloaded models, and files unpacked from them: until you delete the model.
+- Settings and error logs. Logs never contain texts, voices or
+  sound.
+
+Sound files you save carry a hidden note that a computer made them. It names the
+app, but not you, the voice or your text.
+
+These things are in these two folders:
+  %LOCALAPPDATA%\com.unmeteredlabs.voice
+  %APPDATA%\com.unmeteredlabs.voice
+
+They are not encrypted by the app. Anyone who can use your Windows account can
+open them. To delete everything, choose "Delete the application data" when you
+uninstall the app.
+
+
+SALE OR SHARING
+
+The app does not send your data to us, so we cannot sell or share it.
+
+
+CONTACT AND CHANGES
+
+Questions? Open an issue at
+https://github.com/01101001011011010110000101100100/unmetered/issues
+The source code is there too, so you can check all of this.
+If this policy changes, the new version comes with the app and gets a new date.

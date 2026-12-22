@@ -6,16 +6,6 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "4173", "--directory", "site"],
       "port": 4173
-    },
-    {
-      "name": "speak-design",
-      "runtimeExecutable": "node",
-      "runtimeArgs": [
-        "apps/transcribe/node_modules/vite/bin/vite.js",
-        "--config",
-        "spikes/tts-01/design/vite.config.mjs"
-      ],
-      "port": 1430
     }
   ]
 }

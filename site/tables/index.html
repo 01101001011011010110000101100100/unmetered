@@ -20,6 +20,39 @@
     />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://unmeteredlabs.com/tables/" />
+    <meta property="og:site_name" content="Unmetered Labs" />
+    <meta
+      property="og:image"
+      content="https://unmeteredlabs.com/assets/social.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Unmetered Labs: Good software. No strings attached."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Unmetered Tables",
+        "softwareVersion": "1.0.1",
+        "operatingSystem": "Chrome",
+        "applicationCategory": "BrowserApplication",
+        "description": "Find the tables on a web page, clean them up and export CSV, Excel, JSON or Markdown. Free, and processed on your device.",
+        "url": "https://unmeteredlabs.com/tables/",
+        "image": "https://unmeteredlabs.com/assets/social.png",
+        "isAccessibleForFree": true,
+        "license": "https://github.com/01101001011011010110000101100100/unmetered/blob/master/LICENSE",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "publisher": {
+          "@type": "Organization",
+          "name": "Unmetered Labs",
+          "url": "https://unmeteredlabs.com/"
+        }
+      }
+    </script>
     <link rel="icon" href="../assets/mark.svg" type="image/svg+xml" />
     <link
       rel="preload"
@@ -373,6 +406,23 @@
         <div class="wrap">
           <h2>More from Unmetered Labs</h2>
           <div class="tiles three" style="margin-top: 32px">
+            <a class="tile-link" href="../voice/"
+              ><div class="tile-top">
+                <img src="../assets/voice.webp" alt="" width="52" height="52" />
+                <div>
+                  <h3>Unmetered Voice</h3>
+                  <small>Windows desktop app</small>
+                </div>
+              </div>
+              <p>
+                Turns text into speech on your PC, clones voices and reads whole
+                books aloud.
+              </p>
+              <span class="more"
+                >See Voice
+                <svg aria-hidden="true">
+                  <use href="../assets/icons.svg#i-arrow" /></svg></span
+            ></a>
             <a class="tile-link" href="../transcribe/">
               <div class="tile-top">
                 <img
@@ -474,7 +524,8 @@
           </div>
           <nav class="foot-cols" aria-label="Footer">
             <div>
-              <b>Desktop apps</b><a href="../transcribe/">Transcribe</a>
+              <b>Desktop apps</b><a href="../transcribe/">Transcribe</a
+              ><a href="../voice/">Voice</a>
             </div>
             <div>
               <b>Chrome extensions</b><a href="../tables/">Tables</a

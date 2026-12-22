@@ -3911,43 +3911,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "unmetered-speak"
-version = "0.1.0"
-dependencies = [
- "log",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-single-instance",
- "unmetered-desktop-core",
- "unmetered-speak-core",
-]
-
-[[package]]
-name = "unmetered-speak-core"
-version = "0.1.0"
-dependencies = [
- "log",
- "serde",
- "serde_json",
- "tempfile",
- "unmetered-desktop-core",
- "unmetered-pronounce",
- "unmetered-speak-protocol",
- "windows",
-]
-
-[[package]]
-name = "unmetered-speak-protocol"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "unmetered-speakers"
 version = "0.1.0"
 dependencies = [
@@ -3985,6 +3948,43 @@ dependencies = [
 
 [[package]]
 name = "unmetered-transcribe-protocol"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "unmetered-voice"
+version = "1.0.0"
+dependencies = [
+ "log",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-single-instance",
+ "unmetered-desktop-core",
+ "unmetered-voice-core",
+]
+
+[[package]]
+name = "unmetered-voice-core"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "unmetered-desktop-core",
+ "unmetered-pronounce",
+ "unmetered-voice-protocol",
+ "windows",
+]
+
+[[package]]
+name = "unmetered-voice-protocol"
 version = "0.1.0"
 dependencies = [
  "serde",

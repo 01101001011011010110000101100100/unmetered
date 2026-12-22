@@ -9,6 +9,7 @@ mod tables;
 mod text;
 
 use dictionary::{Dictionary, Place, WordKind};
+pub use text::write_out;
 use text::{Token, read};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

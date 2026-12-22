@@ -153,7 +153,7 @@ importers:
         specifier: 0.20.6
         version: 0.20.6(@types/node@26.6.11)(jiti@2.7.0)(lightningcss@1.30.2)(rollup@4.70.0)(supports-color@7.2.0)
 
-  apps/speak:
+  apps/voice:
     dependencies:
       '@fontsource-variable/inter':
         specifier: 5.3.2

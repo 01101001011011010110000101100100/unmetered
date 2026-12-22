@@ -42,7 +42,7 @@ export function Checkbox({
         {checked === "indeterminate" ? (
           <Minus className="size-3" strokeWidth={3} />
         ) : (
-          <Check className="size-3" strokeWidth={3} />
+          <Check aria-hidden="true" className="size-3" strokeWidth={3} />
         )}
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>

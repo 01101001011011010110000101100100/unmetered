@@ -1,16 +1,6 @@
-# TTS-01: Unmetered Speak
+# TTS-01: Unmetered Voice
 
-Throwaway work before the app is built. Not shipped. Models, engine choice and tasks are in the product spec, `docs/products/speak.md`.
-
-## Design preview
-
-Clickable screens with sample data and the shared components. They make no sound. Needs the packages of `apps/transcribe`.
-
-```powershell
-node apps/transcribe/node_modules/vite/bin/vite.js --config spikes/tts-01/design/vite.config.mjs
-```
-
-Then open http://localhost:1430.
+Throwaway work before the app is built. Not shipped. Models, engine choice and tasks are in the product spec, `docs/products/voice.md`.
 
 ## Model test (SPK-01)
 

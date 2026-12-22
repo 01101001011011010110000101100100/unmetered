@@ -3,7 +3,12 @@ import * as DropdownPrimitive from "@radix-ui/react-dropdown-menu";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { Check, ChevronRight, X } from "lucide-react";
-import type { ComponentProps, ReactElement, ReactNode } from "react";
+import {
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  useRef,
+} from "react";
 import { Button, cn, Kbd } from "./primitives";
 
 /* Tooltip ---------------------------------------------------------------- */
@@ -118,7 +123,7 @@ export function DropdownMenuCheckboxItem({
     >
       <span className="absolute left-2 flex size-4 items-center justify-center">
         <DropdownPrimitive.ItemIndicator>
-          <Check className="!text-accent-fg" />
+          <Check aria-hidden="true" className="!text-accent-fg" />
         </DropdownPrimitive.ItemIndicator>
       </span>
       {children}
@@ -160,7 +165,7 @@ export function DropdownMenuSubTrigger({
       {...props}
     >
       {children}
-      <ChevronRight className="ml-auto" />
+      <ChevronRight aria-hidden="true" className="ml-auto" />
     </DropdownPrimitive.SubTrigger>
   );
 }
@@ -221,11 +226,16 @@ export function DialogContent({
   children,
   title,
   description,
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
   title: string;
   description?: ReactNode;
 }) {
+  // Radix gives the focus back only to its own trigger, which most dialogs do
+  // not have.
+  const opener = useRef<Element | null>(null);
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="animate-overlay fixed inset-0 z-50 bg-black/45" />
@@ -235,6 +245,18 @@ export function DialogContent({
           className,
         )}
         {...props}
+        onOpenAutoFocus={(e) => {
+          opener.current = document.activeElement;
+          onOpenAutoFocus?.(e);
+        }}
+        onCloseAutoFocus={(e) => {
+          onCloseAutoFocus?.(e);
+          const back = opener.current;
+          if (e.defaultPrevented || !(back instanceof HTMLElement)) return;
+          if (!back.isConnected || back === document.body) return;
+          e.preventDefault();
+          back.focus();
+        }}
       >
         <div className="flex items-start gap-3 border-b border-line px-4 py-3">
           <div className="min-w-0 flex-1">
@@ -258,7 +280,7 @@ export function DialogContent({
               aria-label="Close"
               className="-mr-1"
             >
-              <X />
+              <X aria-hidden="true" />
             </Button>
           </DialogPrimitive.Close>
         </div>

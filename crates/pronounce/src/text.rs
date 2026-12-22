@@ -60,6 +60,110 @@ pub fn read(text: &str, accent: Accent) -> (Vec<Token>, bool) {
     (reader.tokens, skipped)
 }
 
+/// The same text with its numbers, dates, prices and times as English words.
+/// Everything without a digit stays as it is.
+pub fn write_out(text: &str, accent: Accent) -> String {
+    let mut out = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        // With the space after each word, so that it can be kept.
+        let words: Vec<&str> = line.split_inclusive(char::is_whitespace).collect();
+        let bare: Vec<&str> = words.iter().map(|w| w.trim_end()).collect();
+        let mut before = "";
+        let mut i = 0;
+        while i < words.len() {
+            if !bare[i].bytes().any(|b| b.is_ascii_digit()) || is_link(bare[i]) {
+                out += words[i];
+                // Punctuation in between separates it from a number.
+                before = bare[i];
+                i += 1;
+                continue;
+            }
+            let rest: Vec<&str> = bare[i..]
+                .iter()
+                .copied()
+                .filter(|w| !w.is_empty())
+                .collect();
+            let context = Token::Word(before.into());
+            let mut reader = Reader {
+                accent,
+                tokens: vec![context.clone()],
+            };
+            let number = rest[0].trim_end_matches(CLOSING);
+            let mut used = match day(number) {
+                // "December 19"
+                Some(day) if month_or_short(before) && !before.ends_with([',', ';', ':']) => {
+                    reader.all(ordinal(day, accent));
+                    reader.closing(&rest[0][number.len()..]);
+                    1
+                }
+                _ => reader.item(&rest),
+            };
+            // "19 December"
+            if let Some(next) = rest.get(used)
+                && reader.number_before()
+                && month_or_short(next)
+            {
+                used += reader.item(&rest[used..]);
+            }
+            let mut tokens = reader.tokens.as_slice();
+            if tokens.first() == Some(&context) {
+                tokens = &tokens[1..];
+            } else {
+                // "the 19 December": it says "the" again.
+                out.truncate(out.trim_end().len() - before.len());
+            }
+            write_tokens(tokens, &mut out);
+            before = "";
+            // The space after the last word that was used.
+            while used > 0 && i < words.len() {
+                used -= usize::from(!bare[i].is_empty());
+                i += 1;
+            }
+            out += &words[i - 1][bare[i - 1].len()..];
+        }
+    }
+    out
+}
+
+fn is_link(word: &str) -> bool {
+    word.contains("://") || word.starts_with("www.") || is_address(word)
+}
+
+fn month_or_short(word: &str) -> bool {
+    let word = word.trim_end_matches(CLOSING);
+    full_month(word).or_else(|| month(word)).is_some()
+}
+
+fn write_tokens(tokens: &[Token], out: &mut String) {
+    let mut space = false;
+    for token in tokens {
+        match token {
+            Token::Word(word) => {
+                if space {
+                    out.push(' ');
+                }
+                *out += word;
+                space = true;
+            }
+            Token::Mark(mark @ ('“' | '(')) => {
+                if space {
+                    out.push(' ');
+                }
+                out.push(*mark);
+                space = false;
+            }
+            Token::Mark(mark) => {
+                if *mark == '—' {
+                    out.push(' ');
+                }
+                out.push(*mark);
+                space = true;
+            }
+            Token::Break => {}
+        }
+    }
+}
+
 /// Whether a line is a heading, a list item or the end of a paragraph, and not
 /// a sentence that goes on in the next line.
 fn ends_here(line: &str, next: &str) -> bool {
@@ -750,6 +854,37 @@ mod tests {
     fn check(cases: &[(&str, &str)]) {
         for (text, words) in cases {
             assert_eq!(&say(text, Accent::American), words, "for {text}");
+        }
+    }
+
+    #[test]
+    fn numbers_are_written_out_and_the_rest_is_kept() {
+        for (text, words) in [
+            (
+                "The bill came to $1,249.50 on 12/19/2026.",
+                "The bill came to one thousand two hundred forty nine dollars and fifty cents on December nineteenth, twenty twenty six.",
+            ),
+            (
+                "Naïve “Zoë” — said *no*.\r\n  Twice, e.g. here…\n",
+                "Naïve “Zoë” — said *no*.\r\n  Twice, e.g. here…\n",
+            ),
+            (
+                "(See 5 km, or 23:45.)  Then 3:30 pm\nand 7.",
+                "(See five kilometers, or twenty three forty five.)  Then three thirty pm\nand seven.",
+            ),
+            (
+                "On the 19 December we met. In 1984, 50% left",
+                "On the nineteenth of December we met. In nineteen eighty four, fifty percent left",
+            ),
+            (
+                "May 3 and 19 Dec. too",
+                "May third and the nineteenth of December too",
+            ),
+            ("See https://a.org/42 now", "See https://a.org/42 now"),
+            ("4", "four"),
+            ("", ""),
+        ] {
+            assert_eq!(write_out(text, Accent::American), words);
         }
     }
 

@@ -7,7 +7,7 @@ export type Product =
   | "pdf"
   | "focus"
   | "transcribe"
-  | "speak";
+  | "voice";
 
 const WHITE = "#eef0f3";
 const LIME = "#a3e635";
@@ -140,7 +140,7 @@ const GLYPHS: Record<Product, ReactNode> = {
     </g>
   ),
   // Speech bubble with a sound wave inside.
-  speak: (
+  voice: (
     <g fill="none" strokeLinecap="round" strokeLinejoin="round">
       <path
         d="M10 7h12a3 3 0 0 1 3 3v8.4a3 3 0 0 1-3 3h-5.6L12 25.2v-3.8h-2a3 3 0 0 1-3-3V10a3 3 0 0 1 3-3Z"

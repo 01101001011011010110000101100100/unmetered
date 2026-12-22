@@ -34,18 +34,23 @@ test("works by keyboard", async () => {
   const { page } = await open();
   const heading = page.getByRole("heading", { level: 1 });
   await expect(heading).toHaveText("Transcribe");
-  await page.keyboard.press("Tab");
-  await expect(
+  // The window is out of sight and never active, so it needs a click before it
+  // gets keys. From the heading, go back to the first control and return.
+  await heading.click();
+  const stops = [
     page.getByRole("link", { name: "Support Unmetered Labs" }),
-  ).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Transcribe" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(
+    page.getByRole("button", { name: "Transcribe" }),
     page.getByRole("button", { name: "Models", exact: true }),
-  ).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Settings" })).toBeFocused();
+    page.getByRole("button", { name: "Settings" }),
+  ];
+  for (const stop of [...stops].reverse()) {
+    await page.keyboard.press("Shift+Tab");
+    await expect(stop).toBeFocused();
+  }
+  for (const stop of stops.slice(1)) {
+    await page.keyboard.press("Tab");
+    await expect(stop).toBeFocused();
+  }
   await page.keyboard.press("Enter");
   await expect(heading).toHaveText("Settings");
   // Focus moves into the new page, so the next stop is its first control.
