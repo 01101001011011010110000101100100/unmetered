@@ -1,0 +1,41 @@
+# One-time repair, deleted right after it ran: release.yml also ran for the tag
+# voice-v1.0.0 and made that release with the extensions in it. This puts the
+# installer there that release-voice.yml built from the tag.
+name: Repair Voice release
+
+on:
+  push:
+    branches: [master]
+    paths: [".github/workflows/repair-voice-release.yml"]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: voice-v1.0.0
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          set -e
+          test "$(gh run view 51173544429 --json headBranch --jq .headBranch)" = "$TAG"
+          gh run download 51173544429 --name unmetered-voice-unsigned-installer --dir installer
+          mkdir dist
+          mv installer/*.exe dist/Unmetered-Voice-1.0.0-setup.exe
+          cd dist
+          sha256sum *.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          gh release upload "$TAG" Unmetered-Voice-1.0.0-setup.exe
+          gh release upload "$TAG" SHA256SUMS.txt --clobber
+          for name in focus inspect pdf tables; do
+            gh release delete-asset "$TAG" "unmetered$name-1.0.1-chrome.zip" --yes
+          done
+          cd ..
+          gh release edit "$TAG" --title "Unmetered Voice 1.0.0" \
+            --notes-file apps/voice/release/RELEASE_NOTES.md --latest=false
+          gh release edit v1.0.1 --latest
+          gh release view "$TAG"

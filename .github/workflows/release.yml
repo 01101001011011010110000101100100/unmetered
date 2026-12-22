@@ -1,6 +1,6 @@
 # Builds every extension, packs the Chrome zips and attaches them to a
 # GitHub release.
-#   Tag push (v*):    checks, build, zip, then a release named after the tag.
+#   Tag push (v1.2.3): checks, build, zip, then a release named after the tag.
 #   Manual dispatch:  same build, zips kept as a workflow artifact only
 #                     (no release is created).
 # Store submission stays a manual, owner-approved step.
@@ -8,7 +8,7 @@ name: Release
 
 on:
   push:
-    tags: ["v*"]
+    tags: ["v[0-9]*"] # not voice-v*
   workflow_dispatch:
 
 permissions:
