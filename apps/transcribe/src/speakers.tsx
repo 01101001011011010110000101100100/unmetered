@@ -16,6 +16,7 @@ import {
   Progress,
   Select,
 } from "@unmetered/ui";
+import { size } from "@unmetered/ui/model-card";
 import { PencilLine, UserRoundPlus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -25,7 +26,6 @@ import {
   getModels,
   type Models,
 } from "./api";
-import { size } from "./labels";
 
 const POLL_MS = 400;
 const MOST_PEOPLE = 10;

@@ -8,10 +8,11 @@ use crate::{
 use std::sync::PoisonError;
 use tauri::{AppHandle, Manager, State, WebviewWindow, Window};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
-use unmetered_transcribe_core::{
+use unmetered_desktop_core::{
     microphone,
     recorder::{Problem, Source, Status},
 };
+use unmetered_transcribe_core::SAMPLE_RATE;
 
 const TITLE: &str = "Unmetered Transcribe";
 
@@ -120,51 +121,6 @@ fn set_title(app: &AppHandle, title: &str) {
     }
 }
 
-/// Tests must not depend on a microphone, nor record the person testing.
 pub fn source(id: Option<String>) -> impl FnOnce() -> Result<Box<dyn Source>, Problem> + Send {
-    move || {
-        #[cfg(debug_assertions)]
-        if std::env::var_os("UNMETERED_TEST_MIC").is_some() {
-            return test_microphone::open(id.as_deref());
-        }
-        microphone::open(id.as_deref())
-    }
-}
-
-#[cfg(debug_assertions)]
-mod test_microphone {
-    use std::time::Instant;
-    use unmetered_transcribe_core::recorder::{Problem, SAMPLE_RATE, Source};
-
-    /// A square wave in real time.
-    struct Tone {
-        start: Instant,
-        sent: u64,
-    }
-
-    pub fn open(id: Option<&str>) -> Result<Box<dyn Source>, Problem> {
-        if id.is_some_and(|id| id != "test") {
-            return Err(Problem::NotConnected);
-        }
-        if std::env::var("UNMETERED_TEST_MIC").as_deref() == Ok("denied") {
-            return Err(Problem::Denied);
-        }
-        Ok(Box::new(Tone {
-            start: Instant::now(),
-            sent: 0,
-        }))
-    }
-
-    impl Source for Tone {
-        fn name(&self) -> String {
-            "Test microphone".into()
-        }
-
-        fn read(&mut self, out: &mut Vec<i16>) -> Result<(), Problem> {
-            let due = self.start.elapsed().as_millis() as u64 * u64::from(SAMPLE_RATE) / 1000;
-            out.extend((self.sent..due).map(|i| if i / 20 % 2 == 0 { 4000 } else { -4000 }));
-            self.sent = due;
-            Ok(())
-        }
-    }
+    move || microphone::open(id.as_deref(), SAMPLE_RATE)
 }

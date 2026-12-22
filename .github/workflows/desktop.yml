@@ -9,6 +9,7 @@ on:
   push:
     branches: ["**"] # not tags
     paths: &paths
+      - "apps/speak/**"
       - "apps/transcribe/**"
       - "crates/**"
       - "packages/**"
@@ -44,13 +45,16 @@ jobs:
       # rustup on the runner installs the version in rust-toolchain.toml.
       - run: cargo fmt --all --check
       # Tauri reads the built page while compiling.
-      - run: pnpm --filter @unmetered/transcribe build
+      - run: pnpm --filter @unmetered/speak --filter @unmetered/transcribe build
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: pnpm --filter @unmetered/transcribe e2e:build
       - run: pnpm --filter @unmetered/transcribe e2e
+      - run: pnpm --filter @unmetered/speak e2e:build
+      - run: pnpm --filter @unmetered/speak e2e
       # The speech engines need the Vulkan SDK; CMake, Ninja and LLVM are there.
       - run: choco install vulkan-sdk --yes --no-progress
+      - run: cargo fmt --check --manifest-path crates/speak-engine/Cargo.toml
       - run: cargo fmt --check --manifest-path crates/transcribe-engine/Cargo.toml
       - run: pnpm --filter @unmetered/transcribe engine:build
         env:
@@ -66,5 +70,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: desktop-e2e-results
-          path: apps/transcribe/e2e/.results
+          path: |
+            apps/speak/e2e/.results
+            apps/transcribe/e2e/.results
           retention-days: 7

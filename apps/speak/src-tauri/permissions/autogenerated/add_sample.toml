@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-add-sample"
+description = "Enables the add_sample command without any pre-configured scope."
+commands.allow = ["add_sample"]
+
+[[permission]]
+identifier = "deny-add-sample"
+description = "Denies the add_sample command without any pre-configured scope."
+commands.deny = ["add_sample"]

@@ -7,7 +7,6 @@ use crate::{
     engine::{Canceller, Engines, RunError, run_with_fallback},
     jobs::{Options, explain, media_support_installed, threads},
     models::Models,
-    recorder::{Problem, Recorder, Source},
 };
 use serde::Serialize;
 use std::{
@@ -17,7 +16,8 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use unmetered_transcribe_protocol::{Event, Request};
+use unmetered_desktop_core::recorder::{Problem, Recorder, Source};
+use unmetered_transcribe_protocol::{END_OF_SOUND, Event, Request};
 
 /// Ends a dictation that was forgotten.
 const MAX_LENGTH: Duration = Duration::from_secs(10 * 60);
@@ -154,7 +154,7 @@ impl Dictation {
             engines: engines.into(),
             models,
             host,
-            recorder: Recorder::default(),
+            recorder: crate::recorder(),
             state: Arc::default(),
         }
     }
@@ -260,7 +260,7 @@ impl Dictation {
                     Some("No sound was heard. Check that the microphone is not muted.".into())
                 }
                 Some(true) => {
-                    canceller.end_sound();
+                    canceller.send_last(END_OF_SOUND);
                     let words = lock(&words).words();
                     self.host.show(target, &View::Writing { words });
                     return match writing.join().unwrap_or(Err(RunError::Crashed)) {

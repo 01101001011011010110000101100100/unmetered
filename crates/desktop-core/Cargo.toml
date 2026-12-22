@@ -11,6 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+http = "1"
 log = { version = "0.4", features = ["std"] }
 # native-tls uses Windows' own TLS and certificates, which keeps the app small.
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "system-proxy"] }
@@ -23,6 +24,12 @@ tokio-util = "0.7"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
+  "Win32_Devices_FunctionDiscovery",
+  "Win32_Foundation",
+  "Win32_Media_Audio",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Power",
+  "Win32_UI_Shell_PropertiesSystem",
   "Win32_Graphics_Gdi",
   "Win32_System_Com",
   "Win32_System_DataExchange",

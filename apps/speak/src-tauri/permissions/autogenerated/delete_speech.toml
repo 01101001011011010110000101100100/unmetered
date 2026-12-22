@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-delete-speech"
+description = "Enables the delete_speech command without any pre-configured scope."
+commands.allow = ["delete_speech"]
+
+[[permission]]
+identifier = "deny-delete-speech"
+description = "Denies the delete_speech command without any pre-configured scope."
+commands.deny = ["delete_speech"]

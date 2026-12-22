@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-drop-samples"
+description = "Enables the drop_samples command without any pre-configured scope."
+commands.allow = ["drop_samples"]
+
+[[permission]]
+identifier = "deny-drop-samples"
+description = "Denies the drop_samples command without any pre-configured scope."
+commands.deny = ["drop_samples"]

@@ -6,8 +6,10 @@
   "type": "module",
   "exports": {
     ".": "./components.tsx",
+    "./model-card": "./model-card.tsx",
     "./styles.css": "./styles.css",
     "./theme": "./theme.ts",
+    "./time": "./time.ts",
     "./support-state": "./support-state.ts"
   },
   "peerDependencies": {

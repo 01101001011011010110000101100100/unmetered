@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-make-sample"
+description = "Enables the make_sample command without any pre-configured scope."
+commands.allow = ["make_sample"]
+
+[[permission]]
+identifier = "deny-make-sample"
+description = "Denies the make_sample command without any pre-configured scope."
+commands.deny = ["make_sample"]

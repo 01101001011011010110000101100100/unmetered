@@ -3,10 +3,9 @@
 //! until the user removes them. Recordings stay as long as their row does.
 
 use crate::{
-    Segment, Turn,
+    SAMPLE_RATE, Segment, Turn,
     engine::{Canceller, Engines, RunError, run, run_with_fallback},
     models::{Models, Tier},
-    recorder::repair,
     speakers,
 };
 use serde::{Deserialize, Serialize};
@@ -18,7 +17,7 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 use time::{OffsetDateTime, UtcOffset};
-use unmetered_desktop_core::store::write_atomic;
+use unmetered_desktop_core::{recorder::repair, store::write_atomic};
 use unmetered_transcribe_protocol::{Event, Failure, Request, SpeakersRequest};
 
 /// The format of saved transcripts.
@@ -1022,7 +1021,7 @@ fn recover(dir: &Path, entries: &mut Vec<Entry>) {
             entry.media = Some(path);
             continue;
         }
-        let length = match repair(&path) {
+        let length = match repair(&path, SAMPLE_RATE) {
             Ok(Some(length)) => length,
             Ok(None) => continue,
             Err(e) => {

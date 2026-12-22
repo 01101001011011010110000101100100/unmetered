@@ -9,9 +9,6 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-/// Longer lines are treated as a broken engine.
-pub const MAX_LINE_BYTES: u64 = 1024 * 1024;
-
 pub const END_OF_SOUND: &str = "end";
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

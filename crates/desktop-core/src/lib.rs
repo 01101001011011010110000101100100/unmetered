@@ -7,7 +7,13 @@ pub mod field;
 pub mod hardware;
 #[cfg(windows)]
 pub mod insert;
+pub mod library;
 pub mod logging;
+pub mod microphone;
+pub mod open;
+pub mod process;
+pub mod recorder;
+pub mod sound;
 pub mod store;
 
 /// Shows a message without needing a window. Returns once it is closed.

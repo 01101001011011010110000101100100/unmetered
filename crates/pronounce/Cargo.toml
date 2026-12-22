@@ -1,0 +1,18 @@
+[package]
+name = "unmetered-pronounce"
+description = "Turns English text into the sounds that Kokoro speaks"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Unpacks the dictionaries, which are 4 MB each as text.
+miniz_oxide = "0.8"
+
+[dev-dependencies]
+serde_json = "1"

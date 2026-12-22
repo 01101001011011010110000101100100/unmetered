@@ -15,12 +15,8 @@ use std::{
     time::Duration,
 };
 
-/// What Whisper works with, so recordings need no conversion later.
-pub const SAMPLE_RATE: u32 = 16_000;
 const HEADER_BYTES: u64 = 44;
 const READ_EVERY: Duration = Duration::from_millis(20);
-/// Stops forgotten recordings, at about 1.4 GB.
-const MAX_HOURS: u64 = 12;
 /// Anything quieter (about -50 dB) counts as a muted microphone.
 const AUDIBLE: u16 = 100;
 
@@ -55,7 +51,7 @@ impl Problem {
             }
             Self::Lost => "The microphone was disconnected.",
             Self::Disk => "The recording could not be written. The disk may be full.",
-            Self::TooLong => "The recording reached the limit of 12 hours.",
+            Self::TooLong => "The recording reached its longest length.",
             Self::Failed => "The microphone stopped working.",
         }
     }
@@ -88,8 +84,11 @@ pub struct Recording {
 }
 
 /// Cheap to clone; all clones share the same state.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct Recorder {
+    /// In samples per second.
+    rate: u32,
+    max_samples: u64,
     state: Arc<Mutex<State>>,
 }
 
@@ -115,6 +114,15 @@ struct Live {
 }
 
 impl Recorder {
+    /// `longest` stops forgotten recordings.
+    pub fn new(rate: u32, longest: Duration) -> Self {
+        Self {
+            rate,
+            max_samples: longest.as_secs() * u64::from(rate),
+            state: Arc::default(),
+        }
+    }
+
     /// Starts recording into a new file. `finished` runs once the file is
     /// complete, with its length in milliseconds, or `None` when nothing was
     /// recorded and the file is gone.
@@ -134,7 +142,7 @@ impl Recorder {
         let thread = {
             let (this, live) = (self.clone(), live.clone());
             thread::Builder::new().name("record".into()).spawn(move || {
-                let started = open().and_then(|source| Ok((source, create(&path)?)));
+                let started = open().and_then(|source| Ok((source, create(&path, this.rate)?)));
                 let (mut source, mut file) = match started {
                     Ok(started) => started,
                     Err(problem) => {
@@ -143,7 +151,7 @@ impl Recorder {
                     }
                 };
                 let _ = send.send(Ok(source.name()));
-                let result = record(source.as_mut(), &mut file, &live);
+                let result = record(source.as_mut(), &mut file, &live, this.max_samples);
                 drop((source, file));
                 this.end(&path, result, finished);
             })
@@ -184,7 +192,7 @@ impl Recorder {
         Status {
             recording: state.active.as_ref().map(|active| Recording {
                 microphone: active.microphone.clone(),
-                elapsed_ms: duration_ms(active.live.samples.load(Relaxed)),
+                elapsed_ms: duration_ms(active.live.samples.load(Relaxed), self.rate),
                 level: loudness(active.live.peak.swap(0, Relaxed)),
                 heard: active.live.heard.load(Relaxed),
             }),
@@ -193,7 +201,7 @@ impl Recorder {
     }
 
     fn end(&self, path: &Path, result: Result<(), Problem>, finished: impl FnOnce(Option<u64>)) {
-        let length = repair(path).unwrap_or_else(|e| {
+        let length = repair(path, self.rate).unwrap_or_else(|e| {
             log::error!("completing a recording failed: {:?}", e.kind());
             None
         });
@@ -218,7 +226,12 @@ impl Recorder {
     }
 }
 
-fn record(source: &mut dyn Source, file: &mut File, live: &Live) -> Result<(), Problem> {
+fn record(
+    source: &mut dyn Source,
+    file: &mut File,
+    live: &Live,
+    max_samples: u64,
+) -> Result<(), Problem> {
     let mut samples = Vec::new();
     loop {
         // Read once more after the request to stop, for the last words.
@@ -242,20 +255,20 @@ fn record(source: &mut dyn Source, file: &mut File, live: &Live) -> Result<(), P
         if stop {
             return Ok(());
         }
-        if live.samples.load(Relaxed) >= MAX_HOURS * 3600 * u64::from(SAMPLE_RATE) {
+        if live.samples.load(Relaxed) >= max_samples {
             return Err(Problem::TooLong);
         }
         thread::sleep(READ_EVERY);
     }
 }
 
-fn create(path: &Path) -> Result<File, Problem> {
+fn create(path: &Path, rate: u32) -> Result<File, Problem> {
     let create = || {
         if let Some(dir) = path.parent() {
             fs::create_dir_all(dir)?;
         }
         let mut file = File::create_new(path)?;
-        file.write_all(&header(0))?;
+        file.write_all(&header(0, rate))?;
         Ok(file)
     };
     create().map_err(|e: io::Error| {
@@ -266,7 +279,7 @@ fn create(path: &Path) -> Result<File, Problem> {
 
 /// Writes the real length into a recording and returns it in milliseconds.
 /// Deletes a recording without any sound data and returns `None`.
-pub fn repair(path: &Path) -> io::Result<Option<u64>> {
+pub fn repair(path: &Path, rate: u32) -> io::Result<Option<u64>> {
     let mut file = OpenOptions::new().write(true).open(path)?;
     // A crash can leave half a sample at the end.
     let bytes = file.metadata()?.len().saturating_sub(HEADER_BYTES) & !1;
@@ -276,13 +289,13 @@ pub fn repair(path: &Path) -> io::Result<Option<u64>> {
         return Ok(None);
     }
     file.seek(SeekFrom::Start(0))?;
-    file.write_all(&header(u32::try_from(bytes).unwrap_or(u32::MAX - 36)))?;
+    file.write_all(&header(u32::try_from(bytes).unwrap_or(u32::MAX - 36), rate))?;
     file.sync_all()?;
-    Ok(Some(duration_ms(bytes / 2)))
+    Ok(Some(duration_ms(bytes / 2, rate)))
 }
 
 /// A WAV header for mono 16-bit sound.
-fn header(data_bytes: u32) -> Vec<u8> {
+fn header(data_bytes: u32, rate: u32) -> Vec<u8> {
     let mut header = Vec::with_capacity(HEADER_BYTES as usize);
     header.extend(b"RIFF");
     header.extend(data_bytes.saturating_add(36).to_le_bytes());
@@ -290,8 +303,8 @@ fn header(data_bytes: u32) -> Vec<u8> {
     header.extend(16u32.to_le_bytes());
     header.extend(1u16.to_le_bytes()); // PCM
     header.extend(1u16.to_le_bytes()); // channels
-    header.extend(SAMPLE_RATE.to_le_bytes());
-    header.extend((SAMPLE_RATE * 2).to_le_bytes());
+    header.extend(rate.to_le_bytes());
+    header.extend((rate * 2).to_le_bytes());
     header.extend(2u16.to_le_bytes()); // bytes per sample
     header.extend(16u16.to_le_bytes());
     header.extend(b"data");
@@ -299,8 +312,8 @@ fn header(data_bytes: u32) -> Vec<u8> {
     header
 }
 
-fn duration_ms(samples: u64) -> u64 {
-    samples * 1000 / u64::from(SAMPLE_RATE)
+fn duration_ms(samples: u64, rate: u32) -> u64 {
+    samples * 1000 / u64::from(rate)
 }
 
 /// Spreads -60 dB to 0 dB over 0 to 1, close to how loud it sounds.
@@ -315,6 +328,12 @@ fn loudness(peak: u16) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const RATE: u32 = 16_000;
+
+    fn recorder() -> Recorder {
+        Recorder::new(RATE, Duration::from_secs(3600))
+    }
 
     /// Delivers 100 ms per read, then maybe a problem.
     struct Tone {
@@ -357,7 +376,7 @@ mod tests {
     fn a_recording_is_a_complete_wav_file() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("new/1.wav");
-        let recorder = Recorder::default();
+        let recorder = recorder();
         let finished = start(&recorder, &path, endless);
         let second = recorder.start(dir.path().join("2.wav"), endless, |_| {});
         assert!(second.is_err());
@@ -371,7 +390,7 @@ mod tests {
         assert!(!recorder.is_recording() && recorder.status().notice.is_none());
         let wav = fs::read(&path).unwrap();
         let data = wav.len() as u32 - 44;
-        assert_eq!(wav[..44], header(data));
+        assert_eq!(wav[..44], header(data, RATE));
         assert_eq!(u64::from(data), length * 32);
         assert_eq!(wav[44..46], 8000i16.to_le_bytes());
         recorder.stop(); // does nothing
@@ -385,14 +404,14 @@ mod tests {
         // Refuses to be written, as a full disk does.
         let mut file = File::open(&path).unwrap();
         let mut source = endless().ok().unwrap();
-        let result = record(source.as_mut(), &mut file, &Live::default());
+        let result = record(source.as_mut(), &mut file, &Live::default(), u64::MAX);
         assert_eq!(result, Err(Problem::Disk));
     }
 
     #[test]
     fn a_lost_microphone_keeps_what_was_recorded() {
         let dir = tempfile::tempdir().unwrap();
-        let recorder = Recorder::default();
+        let recorder = recorder();
         let finished = start(&recorder, &dir.path().join("1.wav"), || {
             Ok(Box::new(Tone {
                 reads_left: Some(2),
@@ -418,7 +437,7 @@ mod tests {
     fn a_microphone_that_cannot_start_leaves_nothing_behind() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("1.wav");
-        let recorder = Recorder::default();
+        let recorder = recorder();
         let error = recorder
             .start(path.clone(), || Err(Problem::Denied), |_| {})
             .unwrap_err();
@@ -430,15 +449,24 @@ mod tests {
     fn interrupted_recordings_are_repaired() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("1.wav");
-        let mut bytes = header(0);
+        let mut bytes = header(0, RATE);
         bytes.extend([7; 32_001]);
         fs::write(&path, &bytes).unwrap();
-        assert_eq!(repair(&path).unwrap(), Some(1000));
-        assert_eq!(fs::read(&path).unwrap()[..44], header(32_000));
+        assert_eq!(repair(&path, RATE).unwrap(), Some(1000));
+        assert_eq!(fs::read(&path).unwrap()[..44], header(32_000, RATE));
 
-        fs::write(&path, header(0)).unwrap();
-        assert_eq!(repair(&path).unwrap(), None);
+        fs::write(&path, header(0, RATE)).unwrap();
+        assert_eq!(repair(&path, RATE).unwrap(), None);
         assert!(!path.exists());
+    }
+
+    #[test]
+    fn a_forgotten_recording_ends_by_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("1.wav");
+        let recorder = Recorder::new(RATE, Duration::from_secs(1));
+        let finished = start(&recorder, &path, endless);
+        assert_eq!(finished.recv().unwrap(), Some(1000));
     }
 
     #[test]

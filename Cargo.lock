@@ -3889,6 +3889,7 @@ checksum = "8d309bcbf7a8c8c9b320728bfe9b8c49c0f177e26fd5bff47528db4cb7df8ddc"
 name = "unmetered-desktop-core"
 version = "0.1.0"
 dependencies = [
+ "http",
  "log",
  "reqwest",
  "serde",
@@ -3899,6 +3900,51 @@ dependencies = [
  "tokio",
  "tokio-util",
  "windows",
+]
+
+[[package]]
+name = "unmetered-pronounce"
+version = "0.1.0"
+dependencies = [
+ "miniz_oxide 0.8.9",
+ "serde_json",
+]
+
+[[package]]
+name = "unmetered-speak"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-single-instance",
+ "unmetered-desktop-core",
+ "unmetered-speak-core",
+]
+
+[[package]]
+name = "unmetered-speak-core"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "unmetered-desktop-core",
+ "unmetered-pronounce",
+ "unmetered-speak-protocol",
+ "windows",
+]
+
+[[package]]
+name = "unmetered-speak-protocol"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -3935,7 +3981,6 @@ dependencies = [
  "time",
  "unmetered-desktop-core",
  "unmetered-transcribe-protocol",
- "windows",
 ]
 
 [[package]]

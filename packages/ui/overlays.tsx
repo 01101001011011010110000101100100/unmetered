@@ -33,7 +33,7 @@ export function Tip({
           side={side}
           sideOffset={6}
           collisionPadding={8}
-          className="animate-pop z-50 flex items-center gap-2 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs text-fg shadow-pop"
+          className="animate-pop z-50 flex max-w-[min(280px,calc(100vw-16px))] items-center gap-2 rounded-md border border-line-strong bg-surface px-2 py-1 text-xs text-fg shadow-pop"
         >
           {label}
           {shortcut && <Kbd>{shortcut}</Kbd>}

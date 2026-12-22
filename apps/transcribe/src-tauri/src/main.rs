@@ -22,6 +22,8 @@ use unmetered_desktop_core::{
     alert,
     hardware::{self, Hardware},
     logging::FileLog,
+    open::open_support_link,
+    recorder::Recorder,
     store::{Loaded, Store},
 };
 use unmetered_transcribe_core::{
@@ -29,7 +31,6 @@ use unmetered_transcribe_core::{
     engine::Engines,
     jobs::Jobs,
     models::{self, Model, ModelFile, Models},
-    recorder::Recorder,
 };
 
 pub struct AppState {
@@ -161,7 +162,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
         settings_reset,
         models,
         jobs,
-        recorder: Recorder::default(),
+        recorder: unmetered_transcribe_core::recorder(),
         dictation,
         presses,
         dictation_problem: Mutex::default(),
@@ -180,7 +181,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn Error>> {
         .theme(theme.native())
         // The only links lead to the project's own pages.
         .on_new_window(|url, _| {
-            commands::open_support_link(url.as_str());
+            open_support_link(url.as_str());
             NewWindowResponse::Deny
         });
     allow_test_debugging(window).build()?;

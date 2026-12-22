@@ -1,4 +1,4 @@
-//! Sound from a microphone, as 16 kHz mono.
+//! Sound from a microphone, as one channel.
 
 use crate::recorder::{Problem, Source};
 use serde::Serialize;
@@ -16,15 +16,20 @@ pub fn list() -> Vec<Device> {
 }
 
 /// Opens a microphone and starts listening. `None` means the one chosen in
-/// Windows. Call it on the thread that will read from it.
-pub fn open(id: Option<&str>) -> Result<Box<dyn Source>, Problem> {
-    platform::open(id)
+/// Windows, and `rate` the samples per second. Call it on the thread that will
+/// read from it.
+pub fn open(id: Option<&str>, rate: u32) -> Result<Box<dyn Source>, Problem> {
+    // Tests must not depend on a microphone, nor record the person testing.
+    #[cfg(debug_assertions)]
+    if let Ok(test) = std::env::var("UNMETERED_TEST_MIC") {
+        return test_tone::open(id, rate, &test);
+    }
+    platform::open(id, rate)
 }
 
 #[cfg(windows)]
 mod platform {
     use super::{Device, Problem, Source};
-    use crate::recorder::SAMPLE_RATE;
     use windows::{
         Win32::{
             Devices::FunctionDiscovery::PKEY_Device_FriendlyName,
@@ -142,13 +147,13 @@ mod platform {
         }
     }
 
-    pub fn open(id: Option<&str>) -> Result<Box<dyn Source>, Problem> {
+    pub fn open(id: Option<&str>, rate: u32) -> Result<Box<dyn Source>, Problem> {
         let com = Com::new().map_err(problem)?;
         let format = WAVEFORMATEX {
             wFormatTag: WAVE_FORMAT_PCM as u16,
             nChannels: 1,
-            nSamplesPerSec: SAMPLE_RATE,
-            nAvgBytesPerSec: SAMPLE_RATE * 2,
+            nSamplesPerSec: rate,
+            nAvgBytesPerSec: rate * 2,
             nBlockAlign: 2,
             wBitsPerSample: 16,
             cbSize: 0,
@@ -242,6 +247,47 @@ mod platform {
     }
 }
 
+#[cfg(debug_assertions)]
+mod test_tone {
+    use super::{Problem, Source};
+    use std::time::Instant;
+
+    /// A square wave in real time.
+    struct Tone {
+        start: Instant,
+        sent: u64,
+        rate: u32,
+    }
+
+    /// Everything but "denied" gives the tone.
+    pub fn open(id: Option<&str>, rate: u32, test: &str) -> Result<Box<dyn Source>, Problem> {
+        if id.is_some_and(|id| id != "test") {
+            return Err(Problem::NotConnected);
+        }
+        if test == "denied" {
+            return Err(Problem::Denied);
+        }
+        Ok(Box::new(Tone {
+            start: Instant::now(),
+            sent: 0,
+            rate,
+        }))
+    }
+
+    impl Source for Tone {
+        fn name(&self) -> String {
+            "Test microphone".into()
+        }
+
+        fn read(&mut self, out: &mut Vec<i16>) -> Result<(), Problem> {
+            let due = self.start.elapsed().as_millis() as u64 * u64::from(self.rate) / 1000;
+            out.extend((self.sent..due).map(|i| if i / 20 % 2 == 0 { 4000 } else { -4000 }));
+            self.sent = due;
+            Ok(())
+        }
+    }
+}
+
 /// Other systems are not supported yet.
 #[cfg(not(windows))]
 mod platform {
@@ -251,7 +297,7 @@ mod platform {
         Vec::new()
     }
 
-    pub fn open(_: Option<&str>) -> Result<Box<dyn Source>, Problem> {
+    pub fn open(_: Option<&str>, _: u32) -> Result<Box<dyn Source>, Problem> {
         Err(Problem::NoMicrophone)
     }
 }
@@ -264,7 +310,7 @@ mod tests {
     #[test]
     fn a_missing_microphone_is_not_replaced_by_another_one() {
         let id = "{0.0.1.00000000}.{00000000-0000-0000-0000-000000000000}";
-        assert_eq!(open(Some(id)).err(), Some(Problem::NotConnected));
+        assert_eq!(open(Some(id), 16_000).err(), Some(Problem::NotConnected));
         assert!(list().iter().all(|d| d.id != id && !d.name.is_empty()));
     }
 }

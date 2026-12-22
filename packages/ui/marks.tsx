@@ -1,7 +1,13 @@
 import { useId, type ReactNode } from "react";
 import { cn } from "./primitives";
 
-export type Product = "tables" | "inspect" | "pdf" | "focus" | "transcribe";
+export type Product =
+  | "tables"
+  | "inspect"
+  | "pdf"
+  | "focus"
+  | "transcribe"
+  | "speak";
 
 const WHITE = "#eef0f3";
 const LIME = "#a3e635";
@@ -131,6 +137,21 @@ const GLYPHS: Record<Product, ReactNode> = {
     <g strokeWidth="2.2" strokeLinecap="round">
       <path d="M8 14.2v3.6M12 11v10M20 11v10M24 14.2v3.6" stroke={WHITE} />
       <path d="M16 7.6v16.8" stroke={LIME} />
+    </g>
+  ),
+  // Speech bubble with a sound wave inside.
+  speak: (
+    <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <path
+        d="M10 7h12a3 3 0 0 1 3 3v8.4a3 3 0 0 1-3 3h-5.6L12 25.2v-3.8h-2a3 3 0 0 1-3-3V10a3 3 0 0 1 3-3Z"
+        stroke={WHITE}
+        strokeWidth="1.5"
+      />
+      <path
+        d="M12.2 13v2.4M16 11v6.4M19.8 13v2.4"
+        stroke={LIME}
+        strokeWidth="2"
+      />
     </g>
   ),
 };

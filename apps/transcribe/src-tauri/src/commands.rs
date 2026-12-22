@@ -6,19 +6,14 @@ use crate::{
     settings::{Settings, Theme},
 };
 use serde::{Deserialize, Serialize};
-use std::{
-    ffi::OsStr,
-    io,
-    path::{Path, PathBuf},
-    process::Command,
-    sync::PoisonError,
-};
+use std::{io, sync::PoisonError};
 use tauri::{AppHandle, Manager, State, WebviewWindow};
-use unmetered_desktop_core::hardware::Hardware;
-use unmetered_transcribe_core::{
+use unmetered_desktop_core::{
+    hardware::Hardware,
     microphone::{self, Device},
-    models::{Item, Snapshot, Tier, recommend},
+    open::{open_outside, open_text},
 };
+use unmetered_transcribe_core::models::{Item, Snapshot, Tier, recommend};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -124,32 +119,18 @@ pub fn open_document(app: AppHandle, document: Document) -> Result<(), String> {
         Document::Privacy => "Privacy.txt",
         Document::Licences => "Licences.txt",
     };
-    let file = app
-        .path()
-        .resource_dir()
-        .map(|dir| plain(&dir.join(name)))
-        .ok()
-        .filter(|file| file.is_file());
-    let Some(file) = file else {
-        log::error!("{name} is missing");
-        return Err("This text is missing. Install the app again.".to_owned());
+    let opened = match app.path().resource_dir() {
+        Ok(dir) => open_text(&dir.join(name)),
+        Err(_) => Err(io::ErrorKind::NotFound.into()),
     };
-    // Tests must not open an editor.
-    #[cfg(debug_assertions)]
-    if let Some(path) = std::env::var_os("UNMETERED_TEST_LINK") {
-        let _ = std::fs::write(path, file.to_string_lossy().as_bytes());
-        return Ok(());
-    }
-    open_outside(file).map_err(|e| {
+    opened.map_err(|e| {
         log::error!("opening {name} failed: {:?}", e.kind());
-        "The text could not be opened.".to_owned()
+        if e.kind() == io::ErrorKind::NotFound {
+            "This text is missing. Install the app again.".to_owned()
+        } else {
+            "The text could not be opened.".to_owned()
+        }
     })
-}
-
-/// Explorer does not accept the `\\?\` form that the resource folder can have.
-fn plain(path: &Path) -> PathBuf {
-    let text = path.to_string_lossy();
-    PathBuf::from(text.strip_prefix(r"\\?\").unwrap_or(&text))
 }
 
 #[derive(Serialize)]
@@ -192,54 +173,4 @@ pub fn cancel_download(state: State<'_, AppState>) -> Snapshot {
 pub fn delete_model(state: State<'_, AppState>, item: Item) -> Result<Snapshot, String> {
     state.models.delete(item)?;
     Ok(state.models.snapshot())
-}
-
-/// The only pages the app can open, and only after a click on their link. The
-/// same addresses are in packages/ui/support-state.ts.
-const SUPPORT_LINKS: [&str; 2] = [
-    "https://github.com/sponsors/01101001011011010110000101100100",
-    "https://github.com/01101001011011010110000101100100/unmetered",
-];
-
-/// Opens a support link in the user's browser and ignores everything else.
-pub fn open_support_link(url: &str) {
-    if !SUPPORT_LINKS.contains(&url) {
-        log::warn!("refused to open an unknown link");
-        return;
-    }
-    // Tests must not open a browser.
-    #[cfg(debug_assertions)]
-    if let Some(path) = std::env::var_os("UNMETERED_TEST_LINK") {
-        let _ = std::fs::write(path, url);
-        return;
-    }
-    if let Err(e) = open_outside(url) {
-        log::error!("opening the browser failed: {:?}", e.kind());
-    }
-}
-
-/// Opens a folder or a web address with the program the user prefers for it.
-fn open_outside(target: impl AsRef<OsStr>) -> io::Result<()> {
-    let program = if cfg!(windows) {
-        "explorer"
-    } else if cfg!(target_os = "macos") {
-        "open"
-    } else {
-        "xdg-open"
-    };
-    Command::new(program).arg(target).spawn().map(|_| ())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_page_links_only_to_addresses_that_open() {
-        let page = include_str!("../../../../packages/ui/support-state.ts");
-        for link in SUPPORT_LINKS {
-            assert!(page.contains(&format!("\"{link}\"")), "{link}");
-        }
-        assert_eq!(page.matches("https://").count(), SUPPORT_LINKS.len());
-    }
 }
