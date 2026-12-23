@@ -644,6 +644,34 @@
     timeline(demo, steps, 12800);
   })();
 
+  /* ---- Upscaler demo ---- */
+  (function () {
+    var demo = document.querySelector('[data-demo="upscaler"]');
+    if (!demo) return;
+    if (reduce) {
+      setStage(demo, 3);
+      return;
+    }
+    var tiles = demo.querySelector(".up-tiles");
+    for (var i = 0; i < 40; i++) {
+      var tile = document.createElement("i");
+      tile.style.setProperty("--i", i);
+      tile.style.setProperty("--x", ((i % 8) / 7) * 100 + "%");
+      tile.style.setProperty("--y", (Math.floor(i / 8) / 4) * 100 + "%");
+      tiles.appendChild(tile);
+    }
+    // Open, press, enlarge in pieces, compare, a folder, its results.
+    var steps = [0, 1100, 1400, 3900, 9000, 9700].map(function (at, stage) {
+      return [
+        at,
+        function () {
+          setStage(demo, stage);
+        },
+      ];
+    });
+    timeline(demo, steps, 13600);
+  })();
+
   /* ---- Typed code line ---- */
   (function () {
     var typed = document.getElementById("typed");

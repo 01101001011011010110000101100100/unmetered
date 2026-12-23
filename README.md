@@ -30,7 +30,7 @@ No accounts · no uploads · no daily limits · no tracking.
 |     | Desktop apps | Chrome extensions |
 | --- | --- | --- |
 | **For** | Work that needs your whole PC | Work inside your browser |
-| **Products** | [Voice](apps/voice/README.md) · [Transcribe](apps/transcribe/README.md) | [Tables](apps/tables/README.md) · [Inspect](apps/inspect/README.md) · [PDF](apps/pdf/README.md) · [Focus](apps/focus/README.md) |
+| **Products** | [Voice](apps/voice/README.md) · [Transcribe](apps/transcribe/README.md) · [Upscaler](apps/upscaler/README.md) | [Tables](apps/tables/README.md) · [Inspect](apps/inspect/README.md) · [PDF](apps/pdf/README.md) · [Focus](apps/focus/README.md) |
 | **Runs on** | Windows | Chrome 121 or newer |
 | **Status** | Version 1.0.0 | Version 1.0.1. **[Tables](https://chromewebstore.google.com/detail/unmetered-tables/hibiibjlcojoljdflegfkncbcagioaco) and [Inspect](https://chromewebstore.google.com/detail/unmetered-inspect/aodefeheoeleggiglialkpappjdlpmne) are on the Chrome Web Store**, PDF and Focus are coming soon |
 
@@ -68,8 +68,25 @@ No accounts · no uploads · no daily limits · no tracking.
   </tr>
 </table>
 
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="apps/upscaler/src-tauri/icons/icon.png" width="72" height="72" align="left" alt="" />
+      <h3>Unmetered Upscaler</h3>
+      <p>Makes images 2 or 4 times larger and sharper on your PC, offline. Compare before and after with a movable line, or let it work through a whole folder. Never replaces a file.</p>
+      <p>The installer is only 10 MB, with one model included. Two more are made for photos and for drawings. A graphics card makes it faster but is not needed.</p>
+      <p><sub><b>Internet</b> only to download a further model, when you ask for it</sub><br />
+      <a href="apps/upscaler/README.md">Read more →</a></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="apps/upscaler/assets/screenshot.png" alt="The Upscaler window with a drawing, blurry on the left of a line and sharp on the right" />
+    </td>
+  </tr>
+</table>
+
 > [!NOTE]
 > Get the installers from the
+> [Upscaler 1.0.0 release](https://github.com/01101001011011010110000101100100/unmetered/releases/tag/upscaler-v1.0.0), the
 > [Voice 1.0.0 release](https://github.com/01101001011011010110000101100100/unmetered/releases/tag/voice-v1.0.0)
 > and the [Transcribe 1.0.0 release](https://github.com/01101001011011010110000101100100/unmetered/releases/tag/transcribe-v1.0.0).
 > They are not signed yet, so Windows may warn about an unknown publisher: choose
@@ -150,16 +167,17 @@ Chrome 121 or newer is required.
 | 👆 **Only when asked** | Tables and Inspect read a page **only after you click** their toolbar button (`activeTab`). Neither has blanket access to all websites. |
 | 🔒 **No permissions** | PDF requests no permissions at all, and its page blocks every network request. |
 | 🚫 **Built-in blocking** | Focus blocks sites with Chrome's own rule engine (`declarativeNetRequest`) and uses `webNavigation` only to show its blocked page. No host access, no page content, no network requests; lists, schedules and stats never leave the device. |
-| 📦 **All code bundled** | No CDN scripts, no `eval`, no code downloaded later. Speech and voice models are data, and checked before use. |
+| 📦 **All code bundled** | No CDN scripts, no `eval`, no code downloaded later. Models are data, and checked before use. |
 
 Privacy policies: [Voice](apps/voice/release/PRIVACY.txt) ·
 [Transcribe](apps/transcribe/release/PRIVACY.txt) ·
+[Upscaler](apps/upscaler/release/PRIVACY.txt) ·
 [Tables](apps/tables/release/PRIVACY.md) ·
 [Inspect](apps/inspect/release/PRIVACY.md) ·
 [PDF](apps/pdf/release/PRIVACY.md) · [Focus](apps/focus/release/PRIVACY.md).
 The same policies are published as web pages in [`site/privacy/`](site/privacy/)
 (`https://unmeteredlabs.com/privacy/tables.html`, `inspect.html`, `pdf.html`, `focus.html`,
-`transcribe.html`, `voice.html`); use those URLs as the privacy policy link in each Chrome Web
+`transcribe.html`, `voice.html`, `upscaler.html`); use those URLs as the privacy policy link in each Chrome Web
 Store listing. Keep the text and HTML versions in step when either changes.
 
 ## Build from source
@@ -222,6 +240,7 @@ tool only, not part of any bundle.
 apps/
   voice/      Unmetered Voice desktop app (Tauri)
   transcribe/ Unmetered Transcribe desktop app (Tauri; src-tauri/ is the Rust part)
+  upscaler/   Unmetered Upscaler desktop app (Tauri)
   tables/     Unmetered Tables extension
   inspect/    Unmetered Inspect extension
   pdf/        Unmetered PDF extension
@@ -287,8 +306,8 @@ Pushing a `v*` tag runs `.github/workflows/release.yml`: checks, builds, zips
 every extension and attaches the zips plus `SHA256SUMS.txt` to a GitHub
 release.
 
-Pushing a `transcribe-v*` or `voice-v*` tag runs `.github/workflows/release-transcribe.yml`
-or `release-voice.yml`: the Windows checks and build, then a release with the installer,
+Pushing a `transcribe-v*`, `voice-v*` or `upscaler-v*` tag runs the `release-*.yml` file of
+that app in `.github/workflows/`: the Windows checks and build, then a release with the installer,
 its checksum and the app's `release/RELEASE_NOTES.md`. The tag must match the version in
 the app's `package.json` and `src-tauri/Cargo.toml`. The release is not marked
 as the latest one, because the extension pages link to that.

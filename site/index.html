@@ -330,7 +330,7 @@
                     />
                     <div>
                       <h4>Unmetered Voice</h4>
-                      <small>New Windows desktop app</small>
+                      <small>Windows desktop app</small>
                     </div>
                   </div>
                   <p>
@@ -389,6 +389,41 @@
                   loading="lazy"
                 />
               </a>
+              <a class="tile-link" href="upscaler/" id="upscaler">
+                <div class="tile-copy">
+                  <div class="tile-top">
+                    <img
+                      src="assets/upscaler.webp"
+                      alt=""
+                      width="52"
+                      height="52"
+                    />
+                    <div>
+                      <h4>Unmetered Upscaler</h4>
+                      <small>New Windows desktop app</small>
+                    </div>
+                  </div>
+                  <p>
+                    Makes images 2 or 4 times larger and sharper on your PC.
+                    Compare before and after, or let it work through a whole
+                    folder. The installer is only 10 MB and works right away,
+                    with or without a graphics card.
+                  </p>
+                  <span class="more"
+                    >See Upscaler
+                    <svg aria-hidden="true">
+                      <use href="assets/icons.svg#i-arrow" /></svg
+                  ></span>
+                </div>
+                <img
+                  class="shot"
+                  src="assets/upscaler-app.webp"
+                  alt="The Upscaler window with a drawing, blurry on the left of a line and sharp on the right"
+                  width="960"
+                  height="680"
+                  loading="lazy"
+                />
+              </a>
             </div>
             <div class="rust-strip spot reveal">
               <svg class="cog" aria-hidden="true">
@@ -397,10 +432,10 @@
               <div>
                 <h4>Built with <b>Rust</b></h4>
                 <p>
-                  Both desktop apps have a Rust core, with proven C++ speech
-                  engines underneath. They use the web view Windows already has
-                  instead of packing a whole browser. That is how the installers
-                  stay at 9 and 15 MB.
+                  All desktop apps have a Rust core, with proven C++ engines
+                  underneath. They use the web view Windows already has instead
+                  of packing a whole browser. That is how the installers stay
+                  between 9 and 15 MB.
                 </p>
               </div>
               <code aria-hidden="true"
@@ -677,6 +712,20 @@
             </div>
             <div class="crow" role="row">
               <div class="tool" role="cell">
+                <img src="assets/upscaler.webp" alt="" />
+                <div>Enlarge many images<small>Unmetered Upscaler</small></div>
+              </div>
+              <div class="no" role="cell">
+                <svg><use href="assets/icons.svg#i-x" /></svg>Credits per image,
+                uploads
+              </div>
+              <div class="yes" role="cell">
+                <svg><use href="assets/icons.svg#i-check" /></svg>Whole folders,
+                on-device
+              </div>
+            </div>
+            <div class="crow" role="row">
+              <div class="tool" role="cell">
                 <img src="assets/pdf.webp" alt="" />
                 <div>Merge &amp; compress PDFs<small>Unmetered PDF</small></div>
               </div>
@@ -822,7 +871,7 @@
           <nav class="foot-cols" aria-label="Footer">
             <div>
               <b>Desktop apps</b><a href="transcribe/">Transcribe</a
-              ><a href="voice/">Voice</a>
+              ><a href="voice/">Voice</a><a href="upscaler/">Upscaler</a>
             </div>
             <div>
               <b>Chrome extensions</b><a href="tables/">Tables</a
