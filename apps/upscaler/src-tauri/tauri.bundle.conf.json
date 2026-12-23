@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "externalBin": ["binaries/upscale-engine"],
+    "resources": {
+      "../release/PRIVACY.txt": "Privacy policy.txt",
+      "../release/THIRD_PARTY_LICENSES.txt": "Open source licences.txt",
+      "../models/realesr-general-x4v3.pth": "models/realesr-general-x4v3.pth",
+      "binaries/vcomp140.dll": "vcomp140.dll"
+    }
+  }
+}

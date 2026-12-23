@@ -7,7 +7,8 @@ export type Product =
   | "pdf"
   | "focus"
   | "transcribe"
-  | "voice";
+  | "voice"
+  | "upscaler";
 
 const WHITE = "#eef0f3";
 const LIME = "#a3e635";
@@ -152,6 +153,18 @@ const GLYPHS: Record<Product, ReactNode> = {
         stroke={LIME}
         strokeWidth="2"
       />
+    </g>
+  ),
+  // Small square growing into a large one.
+  upscaler: (
+    <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <path
+        d="M7 13v-3a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-3"
+        stroke={WHITE}
+        strokeWidth="1.5"
+      />
+      <rect x="7" y="16.5" width="8.5" height="8.5" rx="2" fill={LIME} />
+      <path d="M17 15l3.8-3.8M17 11.2h3.8V15" stroke={LIME} strokeWidth="1.8" />
     </g>
   ),
 };

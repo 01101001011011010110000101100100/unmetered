@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-retry-queue"
+description = "Enables the retry_queue command without any pre-configured scope."
+commands.allow = ["retry_queue"]
+
+[[permission]]
+identifier = "deny-retry-queue"
+description = "Denies the retry_queue command without any pre-configured scope."
+commands.deny = ["retry_queue"]

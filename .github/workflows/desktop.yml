@@ -1,7 +1,7 @@
 # Checks, builds and tests the Windows desktop apps. Separate from the
 # extension CI: it needs Rust and Windows and runs only for desktop changes.
-# The installers are unsigned and kept as workflow artifacts. release-transcribe.yml
-# and release-voice.yml run this same workflow before they publish a release.
+# The installers are unsigned and kept as workflow artifacts. The release-*.yml
+# files of the apps run this same workflow before they publish a release.
 name: Desktop
 
 on:
@@ -11,6 +11,7 @@ on:
     paths: &paths
       - "apps/voice/**"
       - "apps/transcribe/**"
+      - "apps/upscaler/**"
       - "crates/**"
       - "packages/**"
       - "Cargo.*"
@@ -45,26 +46,32 @@ jobs:
       # rustup on the runner installs the version in rust-toolchain.toml.
       - run: cargo fmt --all --check
       # Tauri reads the built page while compiling.
-      - run: pnpm --filter @unmetered/voice --filter @unmetered/transcribe build
+      - run: pnpm --filter @unmetered/voice --filter @unmetered/transcribe --filter @unmetered/upscaler build
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: pnpm --filter @unmetered/transcribe e2e:build
       - run: pnpm --filter @unmetered/transcribe e2e
       - run: pnpm --filter @unmetered/voice e2e:build
       - run: pnpm --filter @unmetered/voice e2e
+      - run: pnpm --filter @unmetered/upscaler e2e:build
+      - run: pnpm --filter @unmetered/upscaler e2e
       # The speech engines need the Vulkan SDK; CMake, Ninja and LLVM are there.
       # Pinned: with 1.4.370 the engine of Transcribe does not link.
       - run: choco install vulkan-sdk --version 1.4.363.1 --yes --no-progress
       - run: cargo fmt --check --manifest-path crates/voice-engine/Cargo.toml
       - run: cargo fmt --check --manifest-path crates/transcribe-engine/Cargo.toml
+      - run: cargo fmt --check --manifest-path crates/upscale-engine/Cargo.toml
       - run: pnpm --filter @unmetered/transcribe engine:build
         env:
           UNMETERED_ENGINE_TARGET: C:\e
       - run: pnpm --filter @unmetered/voice engine:build
         env:
           UNMETERED_ENGINE_TARGET: C:\e
+      - run: pnpm --filter @unmetered/upscaler engine:build
+      - run: pnpm --filter @unmetered/upscaler engine:test
       - run: pnpm --filter @unmetered/transcribe desktop:build
       - run: pnpm --filter @unmetered/voice desktop:build
+      - run: pnpm --filter @unmetered/upscaler desktop:build
       - uses: actions/upload-artifact@v7
         with:
           name: unmetered-transcribe-unsigned-installer
@@ -77,6 +84,12 @@ jobs:
           path: target/release/bundle/nsis/Unmetered Voice*.exe
           if-no-files-found: error
           retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unmetered-upscaler-unsigned-installer
+          path: target/release/bundle/nsis/Unmetered Upscaler*.exe
+          if-no-files-found: error
+          retention-days: 7
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -84,4 +97,5 @@ jobs:
           path: |
             apps/voice/e2e/.results
             apps/transcribe/e2e/.results
+            apps/upscaler/e2e/.results
           retention-days: 7

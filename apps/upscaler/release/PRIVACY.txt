@@ -1,0 +1,64 @@
+Unmetered Upscaler - Privacy policy
+Last updated 23 December 2026, applies to version 1.0.0
+
+Unmetered Upscaler makes images larger on your PC. Your images never leave it.
+There is no account, no tracking and no advertising.
+
+
+WHAT THE APP USES
+
+- The images and folders you choose or drop onto the window. The app never
+  changes your files. In a folder, it looks for images in all subfolders.
+- Results keep when a photo was taken and with which camera and lens, and the
+  names of its author and owner if the photo has them. They never contain the
+  place where it was taken or the serial number of the camera.
+- Your processor, memory and graphics card, to enlarge the image and to estimate
+  how long it takes.
+
+
+WHAT USES THE INTERNET
+
+- Downloading a further model, only when you press Download or Resume. It comes
+  from github.com. That site sees your IP address, as with any download, but
+  nothing about you or your images.
+- Support links open your browser, only when you click them.
+- The installer gets Microsoft WebView2 from Microsoft if your PC does not have
+  it. WebView2 is the part of Windows that draws the app's window. Microsoft
+  updates it, and it may send Microsoft diagnostic data according to your Windows
+  settings. Unmetered Labs gets none of it.
+
+Everything else works offline. The app does not look for updates by itself.
+
+
+WHAT IS STORED ON YOUR PC
+
+- A copy of the open image and its result, only until you open another image or
+  close the app. If the app ends unexpectedly, they are deleted when it starts
+  again.
+- The queue: where its images and results are, until you remove them from the
+  list. The results themselves are ordinary files in a folder of your choice.
+- Downloaded models: until you delete them in the app.
+- Settings and error logs. Logs never contain images or their names.
+
+These things are in these two folders:
+  %LOCALAPPDATA%\com.unmeteredlabs.upscaler
+  %APPDATA%\com.unmeteredlabs.upscaler
+
+They are not encrypted by the app. Anyone who can use your Windows account can
+open them. To delete everything, choose "Delete the application data" when you
+uninstall the app.
+
+The app does not add your name or anything else about you to an image.
+
+
+SALE OR SHARING
+
+The app does not send your data to us, so we cannot sell or share it.
+
+
+CONTACT AND CHANGES
+
+Questions? Open an issue at
+https://github.com/01101001011011010110000101100100/unmetered/issues
+The source code is there too, so you can check all of this.
+If this policy changes, the new version comes with the app and gets a new date.

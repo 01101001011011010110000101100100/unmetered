@@ -67,6 +67,7 @@ export function ModelCard({
   facts,
   note,
   recommended,
+  included,
   download,
   failure,
   onDownload,
@@ -82,6 +83,8 @@ export function ModelCard({
   /** Something to know before the download. */
   note?: string;
   recommended?: boolean;
+  /** Part of the app, so there is nothing to download or delete. */
+  included?: boolean;
   /** Set while this model is downloading. */
   download?: ModelDownload;
   /** Why the last download ended early. */
@@ -105,7 +108,9 @@ export function ModelCard({
               {name}
             </h2>
             {recommended && <Badge tone="accent">Recommended</Badge>}
-            {installed && <Badge>Installed</Badge>}
+            {installed && (
+              <Badge>{included ? "Comes with the app" : "Installed"}</Badge>
+            )}
           </div>
           <p className="mt-0.5 text-[12.5px] text-muted">{use}</p>
           <p className="tabular mt-1 text-[12px] text-subtle">
@@ -132,30 +137,32 @@ export function ModelCard({
           )}
           {/* Stays the same element in every state, so it keeps keyboard
               focus. Cancel is elsewhere: a double click must not hit it. */}
-          <Button
-            size="sm"
-            variant={installed || download ? "secondary" : "primary"}
-            aria-describedby={titleId}
-            aria-disabled={download ? true : undefined}
-            className={download && "opacity-45"}
-            onClick={installed ? onDelete : download ? undefined : onDownload}
-          >
-            {installed ? (
-              <>
-                <Trash2 aria-hidden="true" />
-                Delete
-              </>
-            ) : (
-              <>
-                <Download aria-hidden="true" />
-                {download
-                  ? "Downloading"
-                  : partialBytes > 0
-                    ? "Resume"
-                    : `Download ${size(bytes)}`}
-              </>
-            )}
-          </Button>
+          {!included && (
+            <Button
+              size="sm"
+              variant={installed || download ? "secondary" : "primary"}
+              aria-describedby={titleId}
+              aria-disabled={download ? true : undefined}
+              className={download && "opacity-45"}
+              onClick={installed ? onDelete : download ? undefined : onDownload}
+            >
+              {installed ? (
+                <>
+                  <Trash2 aria-hidden="true" />
+                  Delete
+                </>
+              ) : (
+                <>
+                  <Download aria-hidden="true" />
+                  {download
+                    ? "Downloading"
+                    : partialBytes > 0
+                      ? "Resume"
+                      : `Download ${size(bytes)}`}
+                </>
+              )}
+            </Button>
+          )}
         </div>
       </div>
 

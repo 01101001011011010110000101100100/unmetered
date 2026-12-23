@@ -8,11 +8,14 @@ members = [
   "crates/speakers",
   "crates/transcribe-core",
   "crates/transcribe-protocol",
+  "crates/upscale-core",
+  "crates/upscale-protocol",
   "apps/voice/src-tauri",
+  "apps/upscaler/src-tauri",
   "apps/transcribe/src-tauri",
 ]
 # The engines need extra tools, so they build separately.
-exclude = ["crates/voice-engine", "crates/transcribe-engine", "spikes"]
+exclude = ["crates/voice-engine", "crates/transcribe-engine", "crates/upscale-engine", "spikes"]
 resolver = "3"
 
 [workspace.package]

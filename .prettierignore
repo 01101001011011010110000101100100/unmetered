@@ -17,9 +17,12 @@ spikes/**/target/**
 spikes/**/.results/**
 target/**
 apps/voice/dist/**
+apps/upscaler/dist/**
 apps/transcribe/dist/**
 apps/voice/src-tauri/gen/**
+apps/upscaler/src-tauri/gen/**
 apps/transcribe/src-tauri/gen/**
 apps/voice/e2e/.results/**
+apps/upscaler/e2e/.results/**
 apps/transcribe/e2e/.results/**
 spikes/**/gen/**

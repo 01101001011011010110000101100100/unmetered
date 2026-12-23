@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-queue-rows"
+description = "Enables the get_queue_rows command without any pre-configured scope."
+commands.allow = ["get_queue_rows"]
+
+[[permission]]
+identifier = "deny-get-queue-rows"
+description = "Denies the get_queue_rows command without any pre-configured scope."
+commands.deny = ["get_queue_rows"]

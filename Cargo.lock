@@ -3955,6 +3955,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "unmetered-upscale-core"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "unmetered-desktop-core",
+ "unmetered-upscale-protocol",
+]
+
+[[package]]
+name = "unmetered-upscale-protocol"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "unmetered-upscaler"
+version = "1.0.0"
+dependencies = [
+ "log",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-single-instance",
+ "unmetered-desktop-core",
+ "unmetered-upscale-core",
+]
+
+[[package]]
 name = "unmetered-voice"
 version = "1.0.0"
 dependencies = [
